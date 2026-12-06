@@ -2,3 +2,9 @@
 __pycache__/
 *.joblib
 *.pkl
+data/H2_clean.csv
+data/H2_features.csv
+data/X_train.csv
+data/X_test.csv
+data/y_train.csv
+data/y_test.csv
