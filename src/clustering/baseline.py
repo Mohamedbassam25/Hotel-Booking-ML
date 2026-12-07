@@ -1,4 +1,5 @@
 import sys
+import time
 from pathlib import Path
 
 import matplotlib
@@ -22,25 +23,30 @@ CATEGORICAL_COLS = ["MarketSegment"]
 RANDOM_STATE = 42
 K_VALUES = list(range(2, 11))
 FINAL_K = 5
+MIN_CLUSTER_SHARE = 1.0
 ADR_CAP_QUANTILE = 0.99
-SEARCH_SAMPLE_SIZE = 10000
-SEARCH_SEED = 42
+EVAL_SAMPLE_SIZE = 5000
+EVAL_SEED = 42
+ADR_TARGET = "data/y_adr_train.csv"
 ELBOW_FIGURE = "outputs/figures/clusters_elbow.png"
+SEARCH_TABLE = "outputs/clustering_kmeans_search.csv"
 
 
-def load_selected(path="data/X_train.csv"):
-    X = pd.read_csv(path)[SELECTED_COLS].copy()
+def load_selected(path="data/X_train.csv", adr_path=ADR_TARGET):
+    X = pd.read_csv(path)[[c for c in SELECTED_COLS if c != "ADR"]].copy()
+    X["ADR"] = pd.read_csv(adr_path, usecols=["ADR"])["ADR"].to_numpy()
+    X = X[SELECTED_COLS]
     cap = float(X["ADR"].quantile(ADR_CAP_QUANTILE))
     X["ADR"] = X["ADR"].clip(upper=cap)
     return X
 
 
-def adr_cap(path="data/X_train.csv"):
-    column = pd.read_csv(path, usecols=["ADR"])["ADR"]
+def adr_cap(adr_path=ADR_TARGET):
+    column = pd.read_csv(adr_path, usecols=["ADR"])["ADR"]
     return round(float(column.quantile(ADR_CAP_QUANTILE)), 2), round(float(column.max()), 2)
 
 
-def load_search_sample(X, n=SEARCH_SAMPLE_SIZE, seed=SEARCH_SEED):
+def load_eval_sample(X, n=EVAL_SAMPLE_SIZE, seed=EVAL_SEED):
     if n >= len(X):
         return X.reset_index(drop=True)
     return X.sample(n=n, random_state=seed).reset_index(drop=True)
@@ -53,6 +59,17 @@ def kmeans_pipeline(X, k, n_init=10, init="k-means++"):
     ])
 
 
+def timed_fit(pipe, X):
+    start = time.perf_counter()
+    labels = pipe.fit_predict(X)
+    return labels, round(time.perf_counter() - start, 2)
+
+
+def min_share_pct(labels):
+    sizes = pd.Series(np.asarray(labels)).value_counts()
+    return round(float(sizes.min()) / float(sizes.sum()) * 100, 2)
+
+
 def internal_metrics(matrix, labels):
     return (
         round(float(silhouette_score(matrix, labels)), 4),
@@ -60,44 +77,54 @@ def internal_metrics(matrix, labels):
     )
 
 
-def kmeans_elbow(X, search=None, k_values=None):
+def kmeans_elbow(X, sample=None, k_values=None):
     k_values = K_VALUES if k_values is None else k_values
-    search = load_search_sample(X) if search is None else search
-    search_matrix_cache = {}
+    sample = load_eval_sample(X) if sample is None else sample
     rows = []
     for k in k_values:
-        pipe = kmeans_pipeline(X, k)
-        pipe.fit(X)
-        inertia = float(pipe.named_steps["model"].inertia_)
-        search_pipe = kmeans_pipeline(search, k)
-        labels = search_pipe.fit_predict(search)
-        if k not in search_matrix_cache:
-            search_matrix_cache[k] = search_pipe.named_steps["pre"].transform(search)
-        silhouette, dbi = internal_metrics(search_matrix_cache[k], labels)
+        full_pipe = kmeans_pipeline(X, k)
+        full_start = time.perf_counter()
+        full_pipe.fit(X)
+        full_seconds = round(time.perf_counter() - full_start, 2)
+        sample_pipe = kmeans_pipeline(sample, k)
+        labels, fit_seconds = timed_fit(sample_pipe, sample)
+        matrix = sample_pipe.named_steps["pre"].transform(sample)
+        silhouette, dbi = internal_metrics(matrix, labels)
         rows.append({
             "k": k,
-            "inertia": inertia,
+            "inertia": float(full_pipe.named_steps["model"].inertia_),
             "silhouette": silhouette,
             "davies_bouldin": dbi,
+            "min_share_pct": min_share_pct(labels),
+            "fit_seconds": fit_seconds,
+            "full_fit_seconds": full_seconds,
         })
     table = pd.DataFrame(rows)
     table["inertia_drop_pct"] = (-table["inertia"].pct_change() * 100).round(1)
-    return table[["k", "inertia", "inertia_drop_pct", "silhouette", "davies_bouldin"]]
+    table["eligible"] = table["min_share_pct"] >= MIN_CLUSTER_SHARE
+    return table[["k", "inertia", "inertia_drop_pct", "silhouette", "davies_bouldin", "min_share_pct", "eligible", "fit_seconds", "full_fit_seconds"]]
 
 
-def plot_elbow(table, path=ELBOW_FIGURE, chosen_k=FINAL_K):
+def best_eligible(table, score="silhouette"):
+    pool = table[table["eligible"]] if "eligible" in table else table
+    if pool.empty:
+        pool = table
+    return pool.sort_values(score, ascending=(score != "silhouette")).iloc[0]
+
+
+def plot_elbow(table, path=ELBOW_FIGURE, chosen_k=FINAL_K, n_rows=None):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     axes[0].plot(table["k"], table["inertia"], marker="o")
     chosen = table.loc[table["k"] == chosen_k].iloc[0]
     axes[0].scatter([chosen_k], [chosen["inertia"]], s=140, facecolors="none", edgecolors="red", linewidths=2, label=f"chosen k = {chosen_k}")
-    axes[0].set_title("inertia vs k (all 40,852 rows)")
+    axes[0].set_title(f"inertia vs k (all {n_rows:,} rows)" if n_rows else "inertia vs k (all rows)")
     axes[0].set_xlabel("k (number of clusters)")
     axes[0].set_ylabel("inertia (within-cluster sum of squares)")
     axes[0].set_xticks(list(table["k"]))
     axes[0].legend()
     axes[1].plot(table["k"], table["silhouette"], marker="o", color="tab:green")
-    axes[1].set_title("silhouette vs k (10,000-row search sample)")
+    axes[1].set_title("silhouette vs k (5,000-row evaluation sample)")
     axes[1].set_xlabel("k (number of clusters)")
     axes[1].set_ylabel("silhouette score")
     axes[1].set_xticks(list(table["k"]))
@@ -163,24 +190,35 @@ def print_cluster_summary(X, labels, title):
 def main():
     X = load_selected()
     cap, raw_max = adr_cap()
+    sample = load_eval_sample(X)
     print("rows:", len(X), "| columns:", SELECTED_COLS)
     print("ADR capped at the training 99th percentile:", cap, "| raw max was", raw_max)
+    print("common evaluation sample for every metric and every algorithm:", len(sample), "rows, seed", EVAL_SEED)
     print()
-    table = kmeans_elbow(X)
+    table = kmeans_elbow(X, sample)
     print(table.to_string(index=False))
     print()
-    path = plot_elbow(table)
+    Path(SEARCH_TABLE).parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(SEARCH_TABLE, index=False)
+    print("saved:", SEARCH_TABLE)
+    print("search fit time total:", round(float(table["fit_seconds"].sum()), 2), "s on the evaluation sample |", round(float(table["full_fit_seconds"].sum()), 2), "s for the inertia curve on all rows")
+    print()
+    path = plot_elbow(table, n_rows=len(X))
     print("saved:", path)
     print()
-
+    best = best_eligible(table)
+    print("tuned k by silhouette with every cluster at least", MIN_CLUSTER_SHARE, "% of the sample:", int(best["k"]))
+    print()
     pipe = kmeans_pipeline(X, FINAL_K)
-    labels = pipe.fit_predict(X)
+    labels, fit_seconds = timed_fit(pipe, X)
     matrix = pipe.named_steps["pre"].transform(X)
-    print("final k-means fit: k =", FINAL_K, "| n_init = 10 | init = k-means++ | random_state =", RANDOM_STATE)
+    print("final deployable fit: k =", FINAL_K, "| n_init = 10 | init = k-means++ | random_state =", RANDOM_STATE)
     print("rows:", len(X), "| features after preprocessing:", matrix.shape[1])
     print("inertia:", round(float(pipe.named_steps["model"].inertia_), 2))
     print("silhouette score on the training data:", round(float(silhouette_score(matrix, labels)), 4))
     print("davies-bouldin index on the training data:", round(float(davies_bouldin_score(matrix, labels)), 4))
+    print("fit time:", fit_seconds, "s")
+    print("smallest cluster share %:", min_share_pct(labels))
     print()
     print_cluster_summary(X, labels, f"k-means k = {FINAL_K} on all {len(X)} training rows")
 
