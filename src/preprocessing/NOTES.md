@@ -6,7 +6,7 @@ We predict at booking confirmation; anything unknown at that moment is excluded.
 ## 2. Data understanding
 - 79,330 rows x 31 columns.
 - Missing: Children 4, Country 24.
-- 25,902 exact duplicate rows in the raw file (25,904 once whitespace is stripped and the text "NULL" becomes missing).
+- 25,902 exact duplicate rows in the raw file.
 - Company 95% missing, Agent 224 distinct values, Country 166 distinct values.
 - 167 rows with no guests, 1,071 rows with ADR <= 0.
 
@@ -22,17 +22,20 @@ We predict at booking confirmation; anything unknown at that moment is excluded.
 | "NULL" to missing | Agent, Company | the word NULL was stored as text |
 
 Duplicates are not dropped in cleaning. They are dropped in `features.py`, after the
-feature columns exist, on every column except `IsCanceled`: 27,026 duplicate feature
-rows removed, 78,092 rows to 51,066. The cancel rate falls from 42.2% to 30.8%.
-Two bookings with the same features and different outcomes are different
-observations, so the target is never part of the duplicate key.
+feature columns exist: the outcome bookkeeping fields (`ReservationStatus`,
+`ReservationStatusDate`) and `AssignedRoomType` are removed first, then duplicates are
+dropped on every remaining column except `IsCanceled`: 27,026 duplicate feature rows
+removed, 78,092 rows to 51,066. The cancel rate falls from 42.2% to 30.8%.
+`BookingChanges` and `DepositType` are dropped after the dedupe, so the duplicate key
+stays the booking attributes. Two bookings with the same features and different
+outcomes are different observations, so the target is never part of the duplicate key.
 
 ## 4. Missing values
 | Column | Filled with | Why |
 | --- | --- | --- |
 | Children | 0 | most bookings have no children |
 | Country | Unknown | keeps the row without inventing a country |
-| Agent | Unknown | same reason |
+| Agent | Unknown | keeps the row; the column is then dropped and only HasAgent survives |
 
 ## 5. Derived features
 | Feature | From | Why |
@@ -53,13 +56,13 @@ rows so it stays aligned.
 ## 7. Outliers
 Capped at the train 99th percentile, no rows dropped. LeadTime 336 (was 629),
 StaysInWeekNights 7 (25), StaysInWeekendNights 3 (10), PreviousCancellations 1 (21),
-PreviousBookingsNotCanceled 4 (72), BookingChanges 3 (18), DaysInWaitingList 17 (391).
+PreviousBookingsNotCanceled 4 (72), DaysInWaitingList 17 (391).
 Quantiles computed from train only. ADR is not capped: it is the regression target and
 keeps its full range (1 to 5,400).
 
 ## 8. Pipeline
-build_preprocessor(X): 21 numeric columns median impute + StandardScaler; 7 categorical
-columns most-frequent impute + OneHotEncoder(handle_unknown="ignore"). 63 features out.
+build_preprocessor(X): 20 numeric columns median impute + StandardScaler; 6 categorical
+columns most-frequent impute + OneHotEncoder(handle_unknown="ignore"). 59 features out.
 Fit on train, transform on test. Every model goes inside a Pipeline with this
 preprocessor, and cross-validation runs on the Pipeline, so imputation, scaling and
 encoding are fitted inside each fold.
@@ -67,14 +70,19 @@ encoding are fitted inside each fold.
 ## 9. Leakage audit
 - IsCanceled is not in X.
 - ReservationStatus and ReservationStatusDate removed; AssignedRoomType removed (only known at check-in).
+- BookingChanges removed: it is recorded after the booking is confirmed, so it is not available at the stated prediction point. DepositType removed: in H2_clean 12,868 rows are Non Refund and 99.81% of them were cancelled (665 rows at 97.44% after dedupe), so the column carries the label almost directly. Both are dropped after dedupe, so the duplicate key stays the booking attributes.
 - Highest absolute correlation with the target 0.195 (LeadTime).
 - No constant columns.
-- 163 feature rows appear in both train and test: pairs that differ only in IsCanceled (154 before capping), plus rows made identical by the 99th-percentile cap. The split is random, so such pairs can land on both sides. Not target leakage, but the audit counts them.
+- 351 feature rows appear in both train and test, covering 362 test rows: 326 carry the same label as their twin in train and 36 carry the opposite label. The 36 are 0.35% of the test set and form an irreducible error floor, since identical inputs cannot be separated. They arise because BookingChanges and DepositType are dropped after dedupe, so bookings that differed only in those columns become identical in X. Not target leakage, but the audit counts them.
 - ADR must be dropped from X for the regression task; it is, and it is saved as the target.
 - Remaining risk: the split is random, so the same guest can appear in several bookings. IsRepeatedGuest and PreviousCancellations come from guest history, so part of a guest's history sits in train and part in test (temporal leakage).
 
 ## 10. How to run
-1. python src/data/clean_data.py
-2. python src/data/features.py
-3. python src/preprocessing/split.py
-4. python src/preprocessing/outliers.py
+1. python src/data/load_data.py
+2. python src/data/inspect_data.py
+3. python src/data/clean_data.py
+4. python src/data/features.py
+5. python src/preprocessing/split.py
+6. python src/preprocessing/outliers.py
+7. python src/data/eda.py
+8. python src/preprocessing/audit.py

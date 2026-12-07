@@ -1,7 +1,7 @@
 import pandas as pd
 COLS = ["LeadTime", "StaysInWeekNights", "StaysInWeekendNights",
         "PreviousCancellations", "PreviousBookingsNotCanceled",
-        "BookingChanges", "DaysInWaitingList"]
+         "DaysInWaitingList"]
 
 def main():
     X_train = pd.read_csv("data/X_train.csv")

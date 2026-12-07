@@ -22,9 +22,25 @@ def main():
     print(const)
 
     print("\n--- 5. train/test overlap ---")
+    y_test = pd.read_csv("data/y_test.csv").iloc[:, 0]
     tr = set(map(tuple, X_train.values))
     te = set(map(tuple, X_test.values))
-    print("identical rows in both:", len(tr & te))
+    overlap = tr & te
+    print("identical rows in both:", len(overlap))
 
+    train_labels = {}
+    for row, label in zip(map(tuple, X_train.values), y_train):
+        train_labels.setdefault(row, set()).add(label)
+
+    same = 0
+    diff = 0
+    for row, label in zip(map(tuple, X_test.values), y_test):
+        if row in train_labels:
+            if label in train_labels[row]:
+                same += 1
+            else:
+                diff += 1
+    print("overlap rows in test with same label:", same)
+    print("overlap rows in test with different label:", diff)
 if __name__ == "__main__":
     main()
