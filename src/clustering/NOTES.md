@@ -1,4 +1,4 @@
-# NOTES - Clustering (Milestone 2)
+# NOTES - Clustering ()
 
 Task C on the corrected training set (`data/X_train.csv`, 40,852 rows). Every number
 below is printed by the scripts in `src/clustering/`; none is estimated by hand.
