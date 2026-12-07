@@ -1,5 +1,5 @@
 import pandas as pd
-COLS = ["ADR", "LeadTime", "StaysInWeekNights", "StaysInWeekendNights",
+COLS = ["LeadTime", "StaysInWeekNights", "StaysInWeekendNights",
         "PreviousCancellations", "PreviousBookingsNotCanceled",
         "BookingChanges", "DaysInWaitingList"]
 

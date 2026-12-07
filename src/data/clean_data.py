@@ -12,9 +12,7 @@ def main():
 
     df = df.drop(columns=["Company"])
 
-    before = len(df)
-    df = df.drop_duplicates()
-    print("duplicates removed:", before - len(df))
+    
 
     before = len(df)
     df = df[(df.Adults + df.Children.fillna(0) + df.Babies) > 0]

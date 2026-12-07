@@ -10,8 +10,7 @@ def main():
     df = pd.read_csv("data/H2_clean.csv")
     print("rows:", len(df))
 
-    df = df.drop(columns=["ReservationStatus", "ReservationStatusDate"])
-
+    df = df.drop(columns=["ReservationStatus", "ReservationStatusDate", "AssignedRoomType"])
     df["ArrivalMonth"] = df["ArrivalDateMonth"].map(MONTHS)
     df = df.drop(columns=["ArrivalDateMonth"])
 
@@ -23,7 +22,12 @@ def main():
     top = df["Country"].value_counts().head(10).index
     df["CountryGroup"] = df["Country"].where(df["Country"].isin(top), "Other")
     df = df.drop(columns=["Country", "Agent"])
-
+    feature_cols = [c for c in df.columns if c != "IsCanceled"]
+    before = len(df)
+    df = df.drop_duplicates(subset=feature_cols)
+    print("duplicate feature rows removed:", before - len(df))
+    print("rows after dedupe:", len(df))
+    print("cancel rate after dedupe:", round(df.IsCanceled.mean(), 3))
     print("columns now:", df.shape[1])
     print(list(df.columns))
     df.to_csv("data/H2_features.csv", index=False)
