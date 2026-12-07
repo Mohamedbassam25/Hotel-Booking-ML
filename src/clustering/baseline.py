@@ -34,7 +34,9 @@ SEARCH_TABLE = "outputs/clustering_kmeans_search.csv"
 
 def load_selected(path="data/X_train.csv", adr_path=ADR_TARGET):
     X = pd.read_csv(path)[[c for c in SELECTED_COLS if c != "ADR"]].copy()
-    X["ADR"] = pd.read_csv(adr_path, usecols=["ADR"])["ADR"].to_numpy()
+    adr = pd.read_csv(adr_path, usecols=["ADR"])["ADR"]
+    assert len(adr) == len(X), "ADR target rows do not match X_train rows"
+    X["ADR"] = adr.to_numpy()
     X = X[SELECTED_COLS]
     cap = float(X["ADR"].quantile(ADR_CAP_QUANTILE))
     X["ADR"] = X["ADR"].clip(upper=cap)
