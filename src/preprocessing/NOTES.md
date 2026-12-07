@@ -70,10 +70,10 @@ encoding are fitted inside each fold.
 ## 9. Leakage audit
 - IsCanceled is not in X.
 - ReservationStatus and ReservationStatusDate removed; AssignedRoomType removed (only known at check-in).
-- BookingChanges removed: it is recorded after the booking is confirmed, so it is not available at the stated prediction point. DepositType removed: in H2_clean 12,868 rows are Non Refund and 99.81% of them were cancelled (665 rows at 97.44% after dedupe), so the column carries the label almost directly. Both are dropped after dedupe, so the duplicate key stays the booking attributes.
+- BookingChanges removed: it is recorded after the booking is confirmed, so it is not available at the stated prediction point. DepositType removed: in H2_clean 12,868 rows are Non Refund and 99.81% of them were cancelled; on the deduplicated table 829 rows at 97.10%, and in train 665 at 97.44%. The column carries the label almost directly. Both are dropped after dedupe, so the duplicate key stays the booking attributes.
 - Highest absolute correlation with the target 0.195 (LeadTime).
 - No constant columns.
-- 351 feature rows appear in both train and test, covering 362 test rows: 326 carry the same label as their twin in train and 36 carry the opposite label. The 36 are 0.35% of the test set and form an irreducible error floor, since identical inputs cannot be separated. They arise because BookingChanges and DepositType are dropped after dedupe, so bookings that differed only in those columns become identical in X. Not target leakage, but the audit counts them.
+- 351 feature rows appear in both train and test, covering 362 test rows: 326 carry the same label as their twin in train and 36 carry the opposite label. The 36 are 0.35% of the test set and form an irreducible error floor, since identical inputs cannot be separated. The overlap has three sources: 191 of the 347 pairs differ only in ADR, which is out of X as the regression target; 156 differ only in BookingChanges or DepositType, dropped after dedupe; and capping adds the last 4. Not target leakage, but the audit counts them.
 - ADR must be dropped from X for the regression task; it is, and it is saved as the target.
 - Remaining risk: the split is random, so the same guest can appear in several bookings. IsRepeatedGuest and PreviousCancellations come from guest history, so part of a guest's history sits in train and part in test (temporal leakage).
 
