@@ -1,30 +1,37 @@
 
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
     confusion_matrix,
     f1_score,
     mean_absolute_error,
+    mean_squared_error,
     precision_score,
     r2_score,
     recall_score,
+    roc_auc_score,
     root_mean_squared_error,
 )
 
 
 def regression_metrics(y_true, y_pred):
-    print(f"MAE: {mean_absolute_error(y_true, y_pred):.2f}")
-    print(f"RMSE: {root_mean_squared_error(y_true, y_pred):.2f}")
-    print(f"R2: {r2_score(y_true, y_pred):.3f}")
+    return {
+        "mae": mean_absolute_error(y_true, y_pred),
+        "mse": mean_squared_error(y_true, y_pred),
+        "rmse": root_mean_squared_error(y_true, y_pred),
+        "r2": r2_score(y_true, y_pred),
+    }
 
 
-def classification_metrics(y_true, y_pred):
-    precision = precision_score(y_true, y_pred, pos_label=1, zero_division=0)
-    recall = recall_score(y_true, y_pred, pos_label=1, zero_division=0)
-    f1 = f1_score(y_true, y_pred, pos_label=1, zero_division=0)
+def classification_metrics(y_true, y_pred, y_proba):
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
 
-    print(f"Accuracy: {accuracy_score(y_true, y_pred):.3f}")
-    print(f"Precision (class 1): {precision:.3f}")
-    print(f"Recall (class 1): {recall:.3f}")
-    print(f"F1 (class 1): {f1:.3f}")
-    print(f"Confusion matrix: TP={tp}, FP={fp}, FN={fn}, TN={tn}")
+    return {
+        "accuracy": accuracy_score(y_true, y_pred),
+        "precision": precision_score(y_true, y_pred, pos_label=1, zero_division=0),
+        "recall": recall_score(y_true, y_pred, pos_label=1, zero_division=0),
+        "f1": f1_score(y_true, y_pred, pos_label=1, zero_division=0),
+        "roc_auc": roc_auc_score(y_true, y_proba),
+        "average_precision": average_precision_score(y_true, y_proba, pos_label=1),
+        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+    }

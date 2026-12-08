@@ -28,11 +28,13 @@ The regression baseline imports `regression_metrics` from the shared module. The
 ```python
 from src.evaluation.metrics import classification_metrics, regression_metrics
 
-regression_metrics(y_adr_train, adr_cv_predictions)
-classification_metrics(y_train, cancellation_cv_predictions)
+adr_scores = regression_metrics(y_adr_train, adr_cv_predictions)
+cancellation_scores = classification_metrics(
+    y_train, cancellation_cv_predictions, cancellation_cv_probabilities
+)
 ```
 
-Each caller passes actual training targets and their corresponding out-of-fold predictions. The classification metrics use `IsCanceled = 1` as the positive class.
+Each caller passes actual training targets and their corresponding out-of-fold predictions. The regression function returns a dictionary with the keys `mae`, `mse`, `rmse`, and `r2`. The classification function takes one out-of-fold probability per booking for `IsCanceled = 1`. Its dictionary includes `roc_auc`, `average_precision`, and `confusion_matrix` with the `tn`, `fp`, `fn`, and `tp` counts.
 
 ## 4. Riskiest item
 

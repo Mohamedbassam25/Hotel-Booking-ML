@@ -37,9 +37,10 @@ Always `fit_transform` on training data and `transform` on test data.
 ## Shared evaluation metrics
 
 `src/evaluation/metrics.py` provides `regression_metrics(y_true, y_pred)` and
-`classification_metrics(y_true, y_pred)`. Import them from `src.evaluation.metrics`.
+`classification_metrics(y_true, y_pred, y_proba)`. Import them from `src.evaluation.metrics`.
 For Milestone 1, pass the training targets and their corresponding out-of-fold
-predictions from cross-validation. Keep the test set held out.
+predictions from cross-validation. For classification, also pass the out-of-fold
+probabilities for `IsCanceled = 1`. Keep the test set held out.
 
 ## Decisions made
 
