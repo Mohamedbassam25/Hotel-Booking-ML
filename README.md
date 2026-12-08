@@ -34,6 +34,13 @@ most-frequent impute + one-hot for categorical columns.
 
 Always `fit_transform` on training data and `transform` on test data.
 
+## Shared evaluation metrics
+
+`src/evaluation/metrics.py` provides `regression_metrics(y_true, y_pred)` and
+`classification_metrics(y_true, y_pred)`. Import them from `src.evaluation.metrics`.
+For Milestone 1, pass the training targets and their corresponding out-of-fold
+predictions from cross-validation. Keep the test set held out.
+
 ## Decisions made
 
 - Duplicates are removed in `features.py`, once the feature columns exist, on every column except the target `IsCanceled`: two bookings with the same features but different outcomes are different observations. 27,026 duplicate feature rows removed (78,092 to 51,066); the cancel rate fell from 42.2% to 30.8%.
