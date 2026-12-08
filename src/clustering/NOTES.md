@@ -48,3 +48,38 @@ Scaling: the shared `build_preprocessor` applies median imputation and
 `StandardScaler` to the numeric columns, so every distance-based method (K-Means,
 Ward and average linkage, GMM) sees comparable scales. 4 numeric + 8 one-hot
 columns = 12 features.
+
+
+
+
+## 3. Hierarchical clustering
+
+Agglomerative clustering runs on the same 5,000-row evaluation sample (seed 42). Full
+agglomerative clustering on 40,852 rows would need a 40,852 x 40,852 distance matrix, so
+the sample is the documented representative-subset strategy the brief allows, and every
+algorithm is scored on identical rows.
+
+Search space: linkage in {ward, complete, average} x k in 2..10, 27 configurations.
+Optimization metric: silhouette, with Davies-Bouldin reported alongside and the same
+label-free eligibility rule as K-Means, every cluster at least 1% of the sample. Without
+that rule complete and average linkage win on silhouette (0.71, 0.76) by isolating a
+single booking, which is a degenerate solution and not a segmentation.
+
+Table: `outputs/clustering_hierarchical_search.csv`, 27 rows, columns linkage, k,
+silhouette, davies_bouldin, min_share_pct, eligible, fit_seconds. 22 of the 27 are
+ineligible.
+
+Baseline configuration: ward, k = 5, silhouette 0.1825, Davies-Bouldin 1.4426.
+After the search: ward, k = 2, silhouette 0.2702, Davies-Bouldin 1.3992, cluster sizes
+4,126 and 874 on the sample.
+
+Dendrogram: `outputs/figures/clusters_dendrogram.png`, ward linkage on the sample,
+truncated to the last 30 merges with booking counts on the leaves.
+
+The classification label is never read by this script. Linkage and k are chosen from
+silhouette and cluster share only.
+
+Source mapping for the two derived columns (brief section 4):
+TotalNights = StaysInWeekendNights + StaysInWeekNights
+TotalGuests = Adults + Children + Babies
+
