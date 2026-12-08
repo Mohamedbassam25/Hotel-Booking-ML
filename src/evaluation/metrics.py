@@ -25,6 +25,8 @@ def regression_metrics(y_true, y_pred):
 
 def classification_metrics(y_true, y_pred, y_proba):
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
+    if y_proba.ndim == 2:
+        y_proba = y_proba[:, 1]
 
     return {
         "accuracy": accuracy_score(y_true, y_pred),
