@@ -54,3 +54,14 @@ The following issues were observed in the repo. Team notification status is unve
 
 - The milestone guide lists `python src/preprocessing/dedupe_test.py`. That file was removed in commit `fe25778`, so the command fails with `[Errno 2] No such file or directory`. The current pipeline order is in `README.md`.
 - The README describes bookings with identical features and different cancellation outcomes as distinct observations. `features.py` excludes `IsCanceled` from the duplicate key and keeps the first row. The team still needs to reconcile the documented rule with the implementation.
+
+## 7. Milestone 2 plan
+
+These are proposed experiments for the team to confirm before implementation.
+
+- **Remaining models (Persons 1, 2, and 3).** Person 1 will compare `RandomForestRegressor` with linear regression using MAE and RMSE. Person 2 will compare `RandomForestClassifier` and `GradientBoostingClassifier` with logistic regression using cancellation-class F1, precision, and recall. Person 3 will compare a Gaussian mixture model with K-Means on the same training sample using silhouette, Davies–Bouldin index, and cluster sizes.
+- **Tuning (Persons 1 and 2).** Use `RandomizedSearchCV` with chronological cross-validation on the training period. Search `n_estimators` and `max_depth` for the random forests, and `n_estimators` and `learning_rate` for gradient boosting. Budget up to 30 minutes per model. Select regression settings by lower validation MAE and classification settings by higher class-1 F1. Reserve the held-out period for final evaluation.
+- **PCA and LDA (Person 3, with Person 2 for classification).** Compare PCA with the original feature representation for clustering and classification. Evaluate LDA for classification using the training labels. Fit each transformation using training rows within each fold for classification, and use the same training sample for the clustering comparison. Measure the change in class-1 F1, silhouette, and cluster sizes against the corresponding baselines.
+- **Deployment (Person 4).** Save the selected fitted pipelines as `joblib` files under `artifacts/`. Add a command-line prediction script under `src/inference/` that accepts a new booking in the agreed input format and applies the same feature transformations. Verify that the loaded pipeline gives the same prediction as the fitted pipeline for a sample booking.
+
+First step: Agree on a booking-date cutoff, regenerate the chronological split, and rerun the baselines so the new experiments have a comparable reference.
