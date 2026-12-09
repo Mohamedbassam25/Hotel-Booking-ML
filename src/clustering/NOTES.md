@@ -113,3 +113,7 @@ Davies-Bouldin 2.2192, cluster sizes 37,302 and 3,550, smallest cluster share 8.
 
 The classification label is never read by this script either. Covariance and the number
 of components are chosen from silhouette and cluster share only
+
+Leakage: the five inputs are all known at the moment of booking, and no outcome
+column such as IsCanceled, ReservationStatus or AssignedRoomType is read anywhere
+in this script, so the segmentation cannot encode the answer.
