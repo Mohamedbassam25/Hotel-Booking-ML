@@ -3,6 +3,8 @@
 ## 1. Prediction point
 We predict at booking confirmation; anything unknown then is excluded.
 
+Why this point: the nightly price is agreed when the booking is confirmed, so a useful prediction can only use the booking details and the guest's history known at that moment.
+
 ## 2. Column decisions
 
 | Column | Decision | Reason |
