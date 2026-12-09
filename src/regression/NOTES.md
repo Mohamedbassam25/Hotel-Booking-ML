@@ -1,7 +1,7 @@
 # NOTES - Regression (ADR)
 
 ## 1. Prediction point
-We predict ADR at the moment the booking is confirmed, before any change to the booking and before check-in, using only what is known at that moment.
+We predict at booking confirmation; anything unknown then is excluded.
 
 ## 2. Column decisions
 
@@ -36,7 +36,7 @@ We predict ADR at the moment the booking is confirmed, before any change to the 
 | DaysInWaitingList | out | waiting days happen after the booking, unknown at confirmation |
 | BookingChanges | out | changes happen after the booking; already removed in `features.py`, the script drops it if it ever returns |
 | AssignedRoomType | out | assigned at check-in, not at booking; already removed in `features.py`, the script drops it if it ever returns |
-| DepositType | not present | removed in `features.py` because it carries the cancellation label almost directly |
+| DepositType | not present | dropped in `features.py`: near-constant after dedupe (98.3% No Deposit) and measured no gain on ADR; not leakage for regression |
 | IsCanceled | not present | classification target, kept out of `X_train.csv`; it is the booking outcome, not known at booking |
 | ReservationStatus | not present | booking outcome (Canceled / Check-Out / No-Show), removed in `features.py` |
 | ReservationStatusDate | not present | date the outcome was recorded, removed in `features.py` |
@@ -49,6 +49,7 @@ Note on ArrivalDateYear: the data covers only a few years, so the model can lear
 - MAE: 19.05
 - RMSE: 36.44
 - R2: 0.411
+- Metrics: computed by `regression_metrics` from `src/evaluation/metrics.py` (shared team module)
 - Method: 5-fold cross-validation (KFold, shuffle, random_state 42) on the training set only, out-of-fold predictions from `cross_val_predict`; the test set was not opened
 
 ## 4. Interpretation
