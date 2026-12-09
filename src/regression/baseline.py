@@ -1,7 +1,6 @@
 import sys
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import KFold, cross_val_predict
@@ -12,16 +11,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.preprocessing.pipeline import build_preprocessor
-
-try:
-    from src.evaluation.metrics import regression_metrics
-except ImportError:
-    from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-
-    def regression_metrics(y_true, y_pred):
-        print("MAE :", round(float(mean_absolute_error(y_true, y_pred)), 2))
-        print("RMSE:", round(float(np.sqrt(mean_squared_error(y_true, y_pred))), 2))
-        print("R2  :", round(float(r2_score(y_true, y_pred)), 3))
+from src.evaluation.metrics import regression_metrics
 
 POST_BOOKING_COLS = ["BookingChanges", "DaysInWaitingList", "AssignedRoomType"]
 N_FOLDS = 5
@@ -48,7 +38,10 @@ def main():
     y_pred = cross_val_predict(model, X, y, cv=cv)
 
     print(f"LinearRegression baseline, {N_FOLDS}-fold CV on the training set only")
-    regression_metrics(y, y_pred)
+    scores = regression_metrics(y, y_pred)
+    print("MAE :", round(float(scores["mae"]), 2))
+    print("RMSE:", round(float(scores["rmse"]), 2))
+    print("R2  :", round(float(scores["r2"]), 3))
 
 
 if __name__ == "__main__":
