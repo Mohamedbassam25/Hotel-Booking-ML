@@ -40,3 +40,22 @@ We predict cancellation at the moment the booking is confirmed.
 | CustomerType | in | Transient / Contract / Group, known at booking |
 | RequiredCarParkingSpaces | in | requested at booking |
 | TotalOfSpecialRequests | in | recorded at booking |
+
+## 3. Baseline result
+
+Model: `LogisticRegression(max_iter=1000)` inside a Pipeline with `build_preprocessor`. The only non-default setting is `max_iter`, raised so the solver converges on the one-hot columns; it is not tuning.
+
+- Method: 5-fold stratified cross-validation on the training set only (40,852 rows, 25 input columns, 30.8% cancellations). The test set was not opened.
+- Accuracy: 0.7564
+- Precision (class 1): 0.6587
+- Recall (class 1): 0.4319
+- F1 (class 1): 0.5217
+- ROC-AUC: 0.7946
+- Average precision (PR-AUC): 0.6440
+
+All class metrics are for the cancellation class (1), computed from out-of-fold predictions.
+
+| | predicted cancel | predicted no cancel |
+|---|---|---|
+| actual cancel | TP = 5428 | FN = 7139 |
+| actual no cancel | FP = 2813 | TN = 25472 |
