@@ -70,3 +70,7 @@ All class metrics are for the cancellation class (1), computed from out-of-fold 
 ## 5. Leakage risks
 
 Direct leakage: `ReservationStatus` and `ReservationStatusDate` are the answer itself in another form, so they were removed in `features.py` and must never return under any name. Timing leakage: `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` are recorded after the booking, and `BookingChanges` in particular correlates strongly with cancellation, so they are excluded. Target leakage: `IsCanceled` is kept in a separate file (`y_train.csv`) and is not in `X_train.csv`. Preprocessing leakage: the imputer, scaler and one-hot encoder sit inside the Pipeline, so they are fitted only on each fold's training rows. Guest-history leakage: `IsRepeatedGuest` and `PreviousCancellations` describe the guest's past, and with a random split the same guest can land in both train and validation; we do not fix this in Milestone 1 and record it as a known limitation, to be addressed with a time-based split in Milestone 2. Split leakage: `StratifiedKFold` keeps the cancellation rate near 30.8% in every fold. Another known limitation: the 99th-percentile outlier caps in `outliers.py` were computed on the whole training split before cross-validation, so validation rows influenced them slightly.
+
+## 6. How to run
+
+python src/classification/baseline.py
