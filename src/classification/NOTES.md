@@ -59,3 +59,10 @@ All class metrics are for the cancellation class (1), computed from out-of-fold 
 |---|---|---|
 | actual cancel | TP = 5428 | FN = 7139 |
 | actual no cancel | FP = 2813 | TN = 25472 |
+
+## 4. Interpretation
+
+1. Accuracy vs the "never cancels" baseline: always predicting "no cancel" gives about 69.2% accuracy without learning anything. Our 75.6% beats it by about 6.4 points, so the model adds something, but accuracy alone hides how it behaves on cancellations.
+2. Recall (0.432): the model catches only about 43% of the bookings that were really canceled; 7,139 cancellations are missed. This is the weak spot, because the hotel wants to know about cancellations before they happen so it can resell the room.
+3. Precision (0.659): when the model says "will cancel", it is right about 66% of the time; 2,813 predictions are false alarms.
+4. F1 (0.522) combines the two into one number for quick comparison. ROC-AUC of 0.795 shows the model ranks cancellations reasonably, so a lower decision threshold or a better model in Milestone 2 could trade precision for higher recall.
