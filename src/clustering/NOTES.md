@@ -11,6 +11,15 @@ identical rows. The final deployable configuration is K-Means with k = 5 fitted 
 40,852 training rows; it is reported separately and is not part of the head-to-head
 table. Training time is recorded for every configuration.
 
+Model selection. The comparison table scores each algorithm at its best silhouette on the same
+5,000 rows, but it does not decide what we deploy. For K-Means, silhouette is best at k = 2
+(0.2614) and then stays close for every k up to 10, so it does not tell us which k to keep. The
+number of clusters comes from the inertia drop instead: 19.3% going from k = 2 to k = 3, 11.7% to
+k = 4, 10.7% to k = 5, 9.7% to k = 6, and k = 7 and above break the 1% rule. The deployed model is
+K-Means with k = 5 fitted on all 40,852 rows, and its smallest cluster is still 7.42% of the data.
+Ward with k = 2 has the best silhouette in the table, but two clusters just split the data in half
+and there is nothing to describe, so it is reported and not used.
+
 ## 1. Selected columns
 
 Five booking-time columns: `LeadTime`, `TotalNights`, `TotalGuests`, `ADR` (numeric)
@@ -114,6 +123,5 @@ Davies-Bouldin 2.2192, cluster sizes 37,302 and 3,550, smallest cluster share 8.
 The classification label is never read by this script either. Covariance and the number
 of components are chosen from silhouette and cluster share only
 
-Leakage: the five inputs are all known at the moment of booking, and no outcome
-column such as IsCanceled, ReservationStatus or AssignedRoomType is read anywhere
-in this script, so the segmentation cannot encode the answer.
+Leakage: all five inputs are known when the booking is made, and the script never reads
+IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be built from the answer.
