@@ -83,3 +83,33 @@ Source mapping for the two derived columns (brief section 4):
 TotalNights = StaysInWeekendNights + StaysInWeekNights
 TotalGuests = Adults + Children + Babies
 
+## 4. Gaussian mixture
+
+GMM runs on the same 5,000-row evaluation sample (seed 42), fitted with n_init = 3.
+
+Search space: covariance in {full, diag} x components in 2..10, 18 configurations.
+Criterion: the highest silhouette among the configurations whose smallest cluster holds
+at least 1% of the sample, the same label-free rule used for K-Means and hierarchical.
+Davies-Bouldin is reported next to it, and BIC is reported as a second view of the
+GMM fit; BIC is not the selection rule.
+
+Table: outputs/clustering_gmm_search.csv, 18 rows, columns covariance, components,
+silhouette, davies_bouldin, bic, min_share_pct, eligible, fit_seconds. 11 of the 18 are
+ineligible.
+
+Baseline configuration: full covariance, 5 components, silhouette 0.1222,
+Davies-Bouldin 1.7914, smallest cluster 0.50% of the sample. It fails the 1% rule, so it
+is kept as a reference row only and is not a candidate for the final model.
+
+After the search: full covariance, 2 components, silhouette 0.1444, Davies-Bouldin
+2.0701, cluster sizes 4,572 and 428 on the sample, smallest share 8.56%.
+
+The lowest BIC belongs to diag with 8 components (-379,165.4), which is not the
+silhouette choice. BIC keeps improving as components are added, so it is reported and
+not used to select.
+
+Refit of the selected configuration on all 40,852 training rows: silhouette 0.1472,
+Davies-Bouldin 2.2192, cluster sizes 37,302 and 3,550, smallest cluster share 8.69%.
+
+The classification label is never read by this script either. Covariance and the number
+of components are chosen from silhouette and cluster share only
