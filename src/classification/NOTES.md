@@ -1,42 +1,13 @@
-# NOTES - Classification (IsCanceled)
+# Evaluation Results
 
-## 1. Prediction point
+accuracy: 0.7564
+precision: 0.6587
+recall: 0.4319
+f1: 0.5217
+roc_auc: 0.7946
+average_precision: 0.6440
 
-We predict cancellation at the moment the booking is confirmed.
+Confusion Matrix:
+TN=25472 FP=2813 FN=7139 TP=5428
 
-## 2. Column decisions
-
-| Column | Decision | Reason |
-|---|---|---|
-| IsCanceled | target | what we predict; stored in `y_train.csv`, never an input |
-| ReservationStatus | removed | it is the outcome (Canceled / Check-Out / No-Show), removed in `features.py`, must never come back |
-| ReservationStatusDate | removed | date the final status was set, happens after the booking and reveals the outcome |
-| AssignedRoomType | removed | room is assigned at check-in, not at booking; removed in `features.py` |
-| BookingChanges | out | amendments happen after the booking and correlate strongly with the outcome |
-| DaysInWaitingList | out | waiting time accrues after the booking is made; dropped in `baseline.py` |
-| ADR | not in X | `split.py` moves it to `y_adr_train.csv` as the regression target, so it is not an input of this baseline (price is known at booking, so adding it back is a Milestone 2 option) |
-| LeadTime | in | days between booking and arrival, known at booking |
-| ArrivalDateYear | in | arrival date is fixed at booking; kept, but the data covers only 2015-2017 so the model cannot learn real year trends |
-| ArrivalDateWeekNumber | in | arrival week, known at booking |
-| ArrivalDateDayOfMonth | in | arrival day, known at booking |
-| ArrivalMonth | in | arrival month (numeric), known at booking |
-| StaysInWeekendNights | in | nights booked, part of the reservation |
-| StaysInWeekNights | in | nights booked, part of the reservation |
-| TotalNights | in | derived from the two columns above |
-| Adults | in | guests declared at booking |
-| Children | in | guests declared at booking |
-| Babies | in | guests declared at booking |
-| TotalGuests | in | derived from Adults, Children, Babies |
-| IsFamily | in | derived: children or babies present |
-| Meal | in | meal plan is part of the booking agreement |
-| MarketSegment | in | segment is recorded at booking |
-| DistributionChannel | in | booking channel is known at booking |
-| HasAgent | in | derived from Agent: booked through an agent or not |
-| CountryGroup | in | guest country (top 10 + Other), known at booking |
-| IsRepeatedGuest | in | guest history, known before this booking (random-split risk, see section 5) |
-| PreviousCancellations | in | guest history, known before this booking (random-split risk, see section 5) |
-| PreviousBookingsNotCanceled | in | guest history, known before this booking |
-| ReservedRoomType | in | room type requested at booking |
-| CustomerType | in | Transient / Contract / Group, known at booking |
-| RequiredCarParkingSpaces | in | requested at booking |
-| TotalOfSpecialRequests | in | recorded at booking |
+Always-'no cancel' accuracy: 0.6924
