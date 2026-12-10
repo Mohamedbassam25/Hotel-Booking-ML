@@ -1,0 +1,59 @@
+seed: 42
+cv_folds: 5
+
+paths:
+  data:
+    raw: data/H2.csv
+    clean: data/H2_clean.csv
+    features: data/H2_features.csv
+    x_train: data/X_train.csv
+    x_test: data/X_test.csv
+    y_train: data/y_train.csv
+    y_test: data/y_test.csv
+    y_adr_train: data/y_adr_train.csv
+    y_adr_test: data/y_adr_test.csv
+  outputs:
+    figures: outputs/figures
+    tuning: outputs/tuning
+    results:
+      regression: outputs/results_regression.csv
+      classification: outputs/results_classification.csv
+      clustering: outputs/results_clustering.csv
+    comparisons:
+      regression: outputs/comparison_regression.csv
+      classification: outputs/comparison_classification.csv
+      clustering: outputs/comparison_clustering.csv
+    final_test_results: outputs/final_test_results.csv
+  artifacts:
+    regression: artifacts/regression.joblib
+    classification: artifacts/classification.joblib
+    clustering: artifacts/kmeans.joblib
+
+tasks:
+  regression:
+    models:
+      - LinearRegression
+      - DecisionTreeRegressor
+      - RandomForestRegressor
+    selection:
+      metric: mae
+      direction: minimize
+      scoring: neg_mean_absolute_error
+  classification:
+    models:
+      - LogisticRegression
+      - DecisionTreeClassifier
+      - RandomForestClassifier
+    selection:
+      metric: f1
+      direction: maximize
+      scoring: f1
+  clustering:
+    models:
+      - KMeans
+      - AgglomerativeClustering
+      - GaussianMixture
+    selection:
+      metric: silhouette
+      direction: maximize
+      min_cluster_share_pct: 1.0
