@@ -15,15 +15,10 @@ paths:
   outputs:
     figures: outputs/figures
     tuning: outputs/tuning
-    results:
-      regression: outputs/results_regression.csv
-      classification: outputs/results_classification.csv
-      clustering: outputs/results_clustering.csv
-    comparisons:
-      regression: outputs/comparison_regression.csv
-      classification: outputs/comparison_classification.csv
-      clustering: outputs/comparison_clustering.csv
-    final_test_results: outputs/final_test_results.csv
+    clustering_search:
+      kmeans: outputs/clustering_kmeans_search.csv
+      hierarchical: outputs/clustering_hierarchical_search.csv
+      gmm: outputs/clustering_gmm_search.csv
   artifacts:
     regression: artifacts/regression.joblib
     classification: artifacts/classification.joblib
