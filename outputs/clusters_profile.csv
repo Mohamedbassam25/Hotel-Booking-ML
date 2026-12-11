@@ -1,0 +1,6 @@
+cluster,bookings,share_pct,mean_LeadTime,mean_TotalNights,mean_TotalGuests,mean_ADR,dominant_segment,segment_share_pct,segment_mix,interpretation
+2,18309,44.8,43.11,2.77,2.05,104.41,Online TA,70.6,"Online TA 71%, Offline TA/TO 14%, Direct 11%","Online TA bookings dominate (71%), short lead time, typical price, two guests, two to three nights."
+0,7325,17.9,204.2,3.34,2.01,101.67,Online TA,66.9,"Online TA 67%, Offline TA/TO 18%, Groups 9%","Online TA bookings dominate (67%), very long lead time, typical price, two guests, two to three nights."
+4,6251,15.3,27.63,2.13,1.0,97.92,Online TA,42.1,"Online TA 42%, Corporate 21%, Offline TA/TO 14%","Online TA bookings dominate (42%), short lead time, typical price, one or two guests, two to three nights."
+1,5965,14.6,70.26,3.0,3.13,174.26,Online TA,83.9,"Online TA 84%, Direct 13%, Offline TA/TO 3%","Online TA bookings dominate (84%), average lead time, above-average price, larger parties, two to three nights."
+3,3002,7.3,91.63,7.92,2.03,107.82,Online TA,72.9,"Online TA 73%, Offline TA/TO 14%, Direct 11%","Online TA bookings dominate (73%), longer lead time, typical price, two guests, long stays."
