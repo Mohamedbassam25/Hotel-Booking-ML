@@ -1,0 +1,7 @@
+algorithm,version,configuration,k,silhouette,davies_bouldin,min_share_pct,eligible,source
+KMeans,baseline,k = 5,5,0.229,1.3821,7.42,True,outputs/clustering_kmeans_search.csv
+KMeans,tuned,k = 2,2,0.2614,1.5046,23.56,True,outputs/clustering_kmeans_search.csv
+Agglomerative,baseline,"ward, k = 5",5,0.1825,1.4426,5.46,True,outputs/clustering_hierarchical_search.csv
+Agglomerative,tuned,"ward, k = 2",2,0.2702,1.3992,17.48,True,outputs/clustering_hierarchical_search.csv
+GMM,baseline,"full covariance, 5 components",5,0.1222,1.7914,0.5,False,outputs/clustering_gmm_search.csv
+GMM,tuned,"full covariance, 2 components",2,0.1444,2.0701,8.56,True,outputs/clustering_gmm_search.csv
