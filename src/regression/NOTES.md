@@ -1,5 +1,7 @@
 # NOTES - Regression (ADR)
 
+Sections 1 to 6 record Milestone 1 (one untuned baseline). Sections 7 to 13 record Milestone 2 (three models, baseline and tuned). The prediction point and the column decisions in sections 1 and 2 apply to both.
+
 ## 1. Prediction point
 We predict at booking confirmation; anything unknown then is excluded.
 
@@ -65,3 +67,80 @@ Leakage here means a column enters the model that is not known at booking confir
 
 ## 6. How to run
 python src/regression/baseline.py
+
+## 7. Milestone 2 protocol
+
+All Milestone 2 regression scores use the same evaluation, so every baseline and tuned score is directly comparable.
+
+- Data: `data/X_train.csv` and `data/y_adr_train.csv` only (40,852 rows, 25 input columns after `DaysInWaitingList` is dropped). The test set was not opened.
+- Folds: 5 chronological folds from the team's `src/tuning/search.py` (`TimeSeriesSplit` over booking dates, where booking date = arrival date minus `LeadTime`). Each fold trains on earlier bookings and validates on later ones.
+- Scores: MAE, MSE, RMSE and R2 from the shared `regression_metrics`, computed once on all validation predictions together (38,606 rows; the earliest block is never a validation row in a time split).
+- Recording: every row is written with the shared `log_result` into `outputs/results_regression.csv`, with the settings used and the total training time over the 5 folds.
+- Why the folds changed from Milestone 1: shuffled folds let a model learn from bookings made after the ones it is scored on, including a guest's later bookings. Chronological folds always predict later bookings from earlier ones, which is what the hotel does in practice. They are stricter, so LinearRegression's MAE rises from 19.05 (Milestone 1, shuffled) to 22.28 (Milestone 2, chronological) with the same model.
+
+## 8. Models and search spaces
+
+The models are the three listed for regression in `config.yaml`, each inside a Pipeline with the shared `build_preprocessor`. Tuning uses the team's `run_search` (`RandomizedSearchCV` on the same chronological folds, `random_state` 42), optimising `neg_mean_absolute_error`, the selection metric set in `config.yaml`.
+
+| Model | Baseline settings | Search space | Settings tried |
+|---|---|---|---|
+| LinearRegression | defaults | `fit_intercept` [True, False], `positive` [True, False] | 4 (all) |
+| DecisionTreeRegressor | defaults, `random_state` 42 | `max_depth` [6, 8, 10, 12, 15, 20, None], `min_samples_leaf` [1, 5, 10, 20, 50], `min_samples_split` [2, 10, 20], `max_features` [0.5, 1.0] | 25 of 210 |
+| RandomForestRegressor | defaults (100 trees), `random_state` 42 | `n_estimators` [100, 200, 300], `max_depth` [10, 15, 20, None], `min_samples_leaf` [1, 2, 5], `max_features` [0.3, 0.5, "sqrt", 1.0] | 12 of 144 |
+
+`criterion="absolute_error"` was tried for the decision tree and removed: on 40,852 rows a single search did not finish in 10 minutes, so it does not fit the team's time budget.
+
+Full search results, including the score of every setting tried, are in `outputs/tuning/regression_<model>.json`.
+
+## 9. Results: baseline vs tuned
+
+| Model | Stage | MAE | RMSE | R2 | Training time (s, 5 folds) |
+|---|---|---|---|---|---|
+| LinearRegression | baseline | 22.28 | 39.37 | 0.325 | 0.5 |
+| LinearRegression | tuned | 22.28 | 39.37 | 0.325 | 0.7 |
+| DecisionTreeRegressor | baseline | 24.11 | 43.75 | 0.167 | 1.4 |
+| DecisionTreeRegressor | tuned | 21.02 | 40.24 | 0.295 | 0.7 |
+| RandomForestRegressor | baseline | 19.31 | 39.60 | 0.317 | 22.9 |
+| RandomForestRegressor | tuned | 18.62 | 37.42 | 0.390 | 12.9 |
+
+- LinearRegression: tuning found that the default settings were already best, so the tuned row equals the baseline.
+- DecisionTreeRegressor: tuning helped most (MAE 24.11 to 21.02). The default tree grows until every leaf is pure and memorises the training rows; limiting depth to 20 and requiring 10 rows per leaf stops that.
+- RandomForestRegressor: best in both stages. Tuning lowered MAE by 0.69 and raised R2 from 0.317 to 0.390, and training was faster because each split considers half the columns (`max_features` 0.5).
+- The `best_score_` inside each tuning JSON is the mean of the five fold MAEs (for example 18.73 for the random forest), while the table scores all validation rows together. The ranking is the same in both.
+
+Times are from the cloud machine used to produce these files; they will differ on other computers.
+
+## 10. Model selection
+
+Selected model: **RandomForestRegressor, tuned** (`n_estimators` 100, `max_depth` None, `min_samples_leaf` 1, `max_features` 0.5).
+
+- Criterion: lowest tuned MAE on the chronological cross-validation, as set in `config.yaml` (`selection.metric: mae`, `direction: minimize`).
+- It also has the lowest RMSE and the highest R2, so the choice does not depend on which metric is used.
+- `src/regression/train.py` fits this pipeline on all 40,852 training rows and saves it as `artifacts/regression.joblib` (scikit-learn Pipeline: shared preprocessor + model). The artifact is not in Git (`*.joblib` is ignored); it is rebuilt with one command.
+- The final test-set result will be added here after the team's final evaluation script runs once on the test set.
+
+## 11. Figures
+
+Both figures use the selected model's chronological validation predictions, training set only.
+
+- `outputs/figures/regression_predicted_vs_actual.png`: points follow the diagonal, so the model has learned the main price pattern; the spread around the line is the MAE of 18.62. The 351 bookings above an ADR of 244 are outside the view and the figure says so.
+- `outputs/figures/regression_residuals.png`: the median residual (actual minus predicted) is +8.72, so the model tends to predict slightly too low. Prices rise over time in this data, and tree models cannot predict values beyond those they were trained on, so a model trained on earlier bookings lags behind later prices. This is the main error pattern to address next.
+
+## 12. Milestone 2 leakage update
+
+- Fixed: inside cross-validation, a model is never trained on bookings made after the ones it is scored on. A repeat guest can still appear in both parts, but only the realistic way round: their earlier bookings (and `IsRepeatedGuest`, `PreviousCancellations`) help predict their later ones, never the reverse.
+- Unchanged and still in place: `ADR` is only the target; `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` stay out; the preprocessor is fitted inside each fold; the tuning search uses training rows only, so the test set plays no part in choosing settings or the model.
+- Remaining limitations: the outlier caps from `outliers.py` are still computed on the whole training split before cross-validation (very small effect, `ADR` is never capped); the train/test split itself is still random, so the final test score may be slightly optimistic for future bookings.
+
+## 13. How to run (Milestone 2)
+
+From the repo root, after the four data scripts:
+
+```
+python src/regression/baseline.py
+python src/regression/tune.py
+python src/regression/plots.py
+python src/regression/train.py
+```
+
+`baseline.py` and `tune.py` write `outputs/results_regression.csv` and `outputs/tuning/regression_<model>.json`; `plots.py` writes the two figures; `train.py` writes `artifacts/regression.joblib`.
