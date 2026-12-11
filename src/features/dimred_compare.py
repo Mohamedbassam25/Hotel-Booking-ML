@@ -35,6 +35,9 @@ DIMRED = {
     "LDA": [("dimred", LinearDiscriminantAnalysis(n_components=1))],
 }
 
+# Width of the matrix that reaches the classifier for each feature space.
+N_FEATURES = {"Original": None, "PCA": PCA_COMPONENTS, "LDA": 1}
+
 
 def main():
     X = pd.read_csv(REPO_ROOT / "data" / "X_train.csv")
@@ -60,6 +63,7 @@ def main():
             rows.append({
                 "model": model_name,
                 "features": name,
+                "n_input_columns": N_FEATURES[name] or X.shape[1],
                 "accuracy": m["accuracy"],
                 "precision": m["precision"],
                 "recall": m["recall"],
@@ -73,7 +77,21 @@ def main():
     out = REPO_ROOT / "outputs" / "comparison_dimred.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False)
+
+    # Same table as Markdown, ready to paste into the report.
+    md = REPO_ROOT / "outputs" / "comparison_dimred.md"
+    columns = ["model", "features", "n_input_columns", "accuracy", "precision", "recall", "f1", "roc_auc", "average_precision"]
+    header = "| " + " | ".join(columns) + " |"
+    divider = "|" + "---|" * len(columns)
+    lines = [header, divider]
+    for _, row in table.iterrows():
+        cells = [row["model"], row["features"], str(int(row["n_input_columns"]))]
+        cells += [f"{row[c]:.4f}" for c in columns[3:]]
+        lines.append("| " + " | ".join(cells) + " |")
+    md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
     print("saved:", out)
+    print("saved:", md)
     print(table.round(4).to_string(index=False))
 
 
