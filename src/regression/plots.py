@@ -1,4 +1,3 @@
-import json
 import sys
 from pathlib import Path
 
@@ -6,7 +5,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -19,23 +17,13 @@ from src.regression.models import (
     chronological_folds,
     evaluate,
     load_training_data,
+    selected_model,
 )
 from src.tuning.search import _load_config
 
 PRED_FIGURE = "regression_predicted_vs_actual.png"
 RESID_FIGURE = "regression_residuals.png"
 VIEW_QUANTILE = 0.995
-
-
-def selected_model(config):
-    results = pd.read_csv(REPO_ROOT / "outputs" / f"results_{TASK}.csv")
-    tuned = results[results["stage"] == "tuned"]
-    if tuned.empty:
-        raise ValueError("Run src/regression/tune.py first: no tuned rows found")
-    best = tuned.sort_values(config["tasks"][TASK]["selection"]["metric"]).iloc[0]
-    tuning_file = REPO_ROOT / config["paths"]["outputs"]["tuning"] / f"{TASK}_{best['model']}.json"
-    params = json.loads(tuning_file.read_text(encoding="utf-8"))["best_params_"]
-    return best["model"], params
 
 
 def plot_predicted_vs_actual(y_true, y_pred, name, scores, path):

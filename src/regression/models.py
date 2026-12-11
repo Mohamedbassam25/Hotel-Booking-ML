@@ -1,3 +1,4 @@
+import json
 import sys
 import time
 from pathlib import Path
@@ -76,3 +77,15 @@ def evaluate(pipeline, X, y, folds):
     y_true = y.to_numpy()[scored]
     y_pred = predictions[scored]
     return regression_metrics(y_true, y_pred), fit_seconds, y_true, y_pred
+
+
+def selected_model(config):
+    results = pd.read_csv(REPO_ROOT / "outputs" / f"results_{TASK}.csv")
+    tuned = results[results["stage"] == "tuned"]
+    if tuned.empty:
+        raise ValueError("Run src/regression/tune.py first: no tuned rows found")
+    selection = config["tasks"][TASK]["selection"]
+    best = tuned.sort_values(selection["metric"], ascending=selection["direction"] == "minimize").iloc[0]
+    tuning_file = REPO_ROOT / config["paths"]["outputs"]["tuning"] / f"{TASK}_{best['model']}.json"
+    params = json.loads(tuning_file.read_text(encoding="utf-8"))["best_params_"]
+    return best["model"], params
