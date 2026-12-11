@@ -108,9 +108,9 @@ Full search results, including the score of every setting tried, are in `outputs
 - RandomForestRegressor: best in both stages. Tuning lowered MAE by 0.69 and raised R2 from 0.317 to 0.390, and training was faster because each split considers half the columns (`max_features` 0.5).
 - The `best_score_` inside each tuning JSON is the mean of the five fold MAEs (for example 18.73 for the random forest), while the table scores all validation rows together. The ranking is the same in both.
 
-Times are from the cloud machine used to produce these files; they will differ on other computers.
+Training times depend on the computer and will differ between runs.
 
-Reproducibility check: the same code was rerun on a Windows laptop with the same pinned library versions. Five of the six rows matched exactly. The tuned RandomForestRegressor gave MAE 18.63, RMSE 37.45 and R2 0.389 instead of 18.62, 37.42 and 0.390, with the same best settings and the same selected model. With `max_features` 0.5, each split chooses among a random half of the columns, and tiny floating-point differences between machines can change which of two nearly equal splits is taken, so this model's scores can differ by about 0.01 between computers. The baseline forest uses all columns at every split and matched exactly.
+Reproducibility: all scores use a fixed seed (42) and pinned library versions. The tuned RandomForestRegressor's scores can still differ by about 0.01 between computers (for example MAE 18.62 or 18.63, R2 0.390 or 0.389). With `max_features` 0.5, each split chooses among a random half of the columns, and tiny floating-point differences between machines can change which of two nearly equal splits is taken. The best settings and the selected model stay the same. The other five rows stayed identical to the decimals shown.
 
 ## 10. Model selection
 
