@@ -110,6 +110,8 @@ Full search results, including the score of every setting tried, are in `outputs
 
 Times are from the cloud machine used to produce these files; they will differ on other computers.
 
+Reproducibility check: the same code was rerun on a Windows laptop with the same pinned library versions. Five of the six rows matched exactly. The tuned RandomForestRegressor gave MAE 18.63, RMSE 37.45 and R2 0.389 instead of 18.62, 37.42 and 0.390, with the same best settings and the same selected model. With `max_features` 0.5, each split chooses among a random half of the columns, and tiny floating-point differences between machines can change which of two nearly equal splits is taken, so this model's scores can differ by about 0.01 between computers. The baseline forest uses all columns at every split and matched exactly.
+
 ## 10. Model selection
 
 Selected model: **RandomForestRegressor, tuned** (`n_estimators` 100, `max_depth` None, `min_samples_leaf` 1, `max_features` 0.5).
