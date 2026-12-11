@@ -125,3 +125,128 @@ of components are chosen from silhouette and cluster share only
 
 Leakage: all five inputs are known when the booking is made, and the script never reads
 IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be built from the answer.
+
+
+## 5. Head-to-head comparison, the five segments and the PCA view
+
+### 5.1 The three scripts and what they write
+
+| Command (run from the repository root) | Writes |
+| --- | --- |
+| `python src/clustering/compare.py` | `outputs/clustering_comparison.csv` |
+| `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
+| `python src/clustering/pca_clusters.py` | `outputs/figures/pca_clusters_2d.png` |
+
+Run them after the pipeline in the README (steps 1-8), because they read
+`data/X_train.csv` and `data/y_adr_train.csv` and those files are not in the repository.
+Every number in this section comes from that order, so `LeadTime` is capped at the training
+99th percentile (336 days, raw maximum 629) exactly as `src/preprocessing/outliers.py` leaves
+it, and `ADR` is clipped at 238.07 inside `load_selected`.
+
+`compare.py` fits nothing for the table. It reads the three search tables from sections 3 and
+4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
+`clustering_gmm_search.csv`) and lays them side by side, so every row in the table below is a
+number one of those scripts printed. Its only fit is the deployed K-Means, reported on its own
+at the end of its output and not mixed into the table.
+
+### 5.2 Baseline versus tuned, all three algorithms on the same 5,000 rows
+
+Every row is scored on the one common evaluation sample of 5,000 rows (seed 42), so the six
+numbers are directly comparable. Baseline is k = 5 for all three algorithms, the configuration
+each script started from. Tuned is the highest silhouette among the configurations that pass
+the 1% eligibility rule.
+
+| Algorithm | Version | Configuration | k | Silhouette | Davies-Bouldin | Smallest cluster % | Eligible |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| K-Means | baseline | k = 5 | 5 | 0.2290 | 1.3821 | 7.42 | yes |
+| K-Means | tuned | k = 2 | 2 | **0.2614** | 1.5046 | 23.56 | yes |
+| Agglomerative | baseline | ward, k = 5 | 5 | 0.1825 | 1.4426 | 5.46 | yes |
+| Agglomerative | tuned | ward, k = 2 | 2 | **0.2702** | 1.3992 | 17.48 | yes |
+| GMM | baseline | full covariance, 5 components | 5 | 0.1222 | 1.7914 | 0.50 | **no** |
+| GMM | tuned | full covariance, 2 components | 2 | **0.1444** | 2.0701 | 8.56 | yes |
+
+What the table says:
+
+- **Every algorithm improves on its own baseline.** K-Means 0.2290 to 0.2614, ward 0.1825 to
+  0.2702, GMM 0.1222 to 0.1444. For GMM the baseline does not even qualify: its fifth component
+  holds 0.50% of the sample, below the 1% floor, so the 0.1222 row is a reference point and
+  never a candidate.
+- **The highest silhouette in the study is a degenerate solution.** Complete linkage at k = 2
+  scores 0.7131 and average linkage at k = 2 scores 0.7574, far above everything else, and both
+  are ineligible: their smallest cluster holds 0.24% and 0.02% of the sample, one or two
+  bookings. They are rejected by the same 1% rule that was applied to every other configuration.
+  A score that high on this data means the algorithm isolated an outlier, not that it found
+  segments.
+- **GMM is the weakest of the three on this feature space.** 0.1444 against 0.2614 and 0.2702.
+  Its BIC prefers diagonal covariance with 8 components (-379,165.4), which is not the
+  silhouette choice; BIC keeps improving as components are added, so it is reported as a second
+  view and is not the selection rule.
+- **The head-to-head winner is ward with k = 2 at 0.2702**, and it is reported as such. It is
+  not the configuration we deploy, for the reason in the model-selection paragraph at the top of
+  these notes: two clusters split the data in half and there is nothing to describe.
+
+The deployed model is K-Means with k = 5 fitted on all 40,852 training rows. Its own fit, as
+`compare.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
+training data, inertia 92,826.25, 12 features after preprocessing, fit time 0.26 s. As the
+protocol says, it is reported separately and is not one of the rows above.
+
+### 5.3 The five segments
+
+Deployed model, K-Means k = 5 on all 40,852 training rows. Full table in
+`outputs/clusters_profile.csv`. Means per cluster, against the average booking
+(LeadTime 77.2, TotalNights 3.19, TotalGuests 2.04, ADR 113.37):
+
+| Cluster | Bookings | Share | Lead time | Nights | Guests | ADR | Dominant segment |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2 | 18,309 | 44.8% | 43.1 | 2.77 | 2.05 | 104.41 | Online TA 71% |
+| 0 | 7,325 | 17.9% | 204.2 | 3.34 | 2.01 | 101.67 | Online TA 67% |
+| 4 | 6,251 | 15.3% | 27.6 | 2.13 | 1.00 | 97.92 | Online TA 42%, Corporate 21% |
+| 1 | 5,965 | 14.6% | 70.3 | 3.00 | 3.13 | 174.26 | Online TA 84% |
+| 3 | 3,002 | 7.3% | 91.6 | 7.92 | 2.03 | 107.82 | Online TA 73% |
+
+- **Cluster 2, 44.8% of the training data, the mass market.** Booked 43 days ahead, two guests,
+  2.8 nights, a rate just under the average (104 against 113). This is the ordinary booking
+  through an online agent, and it is the cluster any policy change hits first because of its
+  size.
+- **Cluster 0, 17.9%, the far-ahead planners.** The longest lead time of the five by a wide
+  margin: 204 days, almost seven months, against 92 days for the next longest. Three nights at
+  an ordinary rate. Booked long before arrival, which makes them the segment where a
+  cancellation policy matters most and where a re-pricing decision has the longest time to play
+  out.
+- **Cluster 4, 15.3%, the last-minute solo booking.** 28 days ahead, 2.1 nights, one guest, the
+  lowest rate of the five (97.9), and the only cluster where Corporate is a visible second
+  channel (21% against 42% Online TA). Short horizon, small party, low value.
+- **Cluster 1, 14.6%, the high-rate larger party.** Three guests and a rate of 174.3, 54% above
+  the average, through online agents (84%). Party size and price move together here, which is
+  why the two variables load on the same principal component in 5.4.
+- **Cluster 3, 7.3%, the long stay.** 7.9 nights, two and a half times the average, at an
+  ordinary nightly rate (107.8). At those means it produces the highest revenue per booking of
+  the five, about 854 against 523 for the high-rate cluster and 209 to 340 for the rest.
+
+None of the five segments is defined by cancelling: `IsCanceled` is not in the feature space and
+took no part in choosing k. The profile describes who books and how, and the cancellation
+question is answered in the classification notes.
+
+### 5.4 The PCA two-dimensional view
+
+`outputs/figures/pca_clusters_2d.png` projects the deployed segmentation on the first two
+principal components: an 8,000-booking seeded sample of the training set, one marker per
+cluster centroid, cluster sizes in the legend.
+
+- PC1 explains 34.2% of the variance and loads on `TotalGuests` (+0.70) and `ADR` (+0.65): the
+  party-size-and-price axis. Right means larger parties paying more, left means small cheap
+  bookings.
+- PC2 explains 26.7% and loads on `LeadTime` (+0.69) and `TotalNights` (+0.65): the
+  planning-horizon-and-length axis. Up means booked far ahead and staying longer.
+- Together the two components carry 60.9% of the variance, so the picture is a fair summary of
+  a 12-column space.
+- Where the centroids fall: cluster 1 (high rate, three guests) is far to the right at
+  (+2.13, -0.67); cluster 4 (last-minute solo) far to the left at (-1.55, -0.60); cluster 3
+  (long stays) at the top at (+0.36, +1.68); cluster 0 (far-ahead planners) just below it at
+  (+0.05, +1.27); and cluster 2, the mass market, sits almost on the origin at (-0.24, -0.36)
+  because it is the bulk of the data.
+- The separation is real but soft at the edges, which matches the silhouette of 0.23: the
+  clusters differ in their means, not in hard boundaries, so a booking near a boundary can sit
+  on either side. That is expected for booking attributes and is why the segments are described
+  by their means rather than by the exact membership of any single booking.
+

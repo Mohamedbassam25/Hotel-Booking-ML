@@ -51,3 +51,25 @@ probabilities for `IsCanceled = 1`. Keep the test set held out.
 - Capped numeric outliers at the train 99th percentile instead of dropping rows. `ADR` is not capped.
 - Grouped countries outside the top 10 into `Other`.
 - `ADR` is the regression target: `split.py` writes it to `data/y_adr_train.csv` and `data/y_adr_test.csv` and drops it from X.
+
+## Clustering (Task C)
+
+Run after the pipeline above, from the repository root.
+
+1. `python src/clustering/baseline.py` - K-Means search on the 5,000-row evaluation sample, writes `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png`
+2. `python src/clustering/hierarchical.py` - ward search on the same sample, writes `outputs/clustering_hierarchical_search.csv` and `outputs/figures/clusters_dendrogram.png`
+3. `python src/clustering/gmm.py` - GMM search on the same sample, writes `outputs/clustering_gmm_search.csv`
+4. `python src/clustering/compare.py` - reads the three search tables, writes `outputs/clustering_comparison.csv`
+5. `python src/clustering/clusters_profile.py` - writes `outputs/clusters_profile.csv`
+6. `python src/clustering/pca_clusters.py` - writes `outputs/figures/pca_clusters_2d.png`
+
+Steps 1-3 fit the models and their results are already committed. Steps 4-6 build the comparison
+pack and only read what is in the repository plus the split files. Re-running step 1 overwrites
+the committed `clustering_kmeans_search.csv` and `clusters_elbow.png`, so run it only when you
+mean to replace them; the fit is seeded (42), but a different scikit-learn version can move the
+third decimal.
+
+The deployed segmentation is K-Means with k = 5 fitted on all 40,852 training rows. The
+head-to-head table, the segment profile and the reasoning behind k = 5 are in
+`src/clustering/NOTES.md`, section 5.
+
