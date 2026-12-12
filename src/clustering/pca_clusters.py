@@ -23,7 +23,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from src.clustering.baseline import FINAL_K, RANDOM_STATE, kmeans_pipeline, load_selected
 
-PCA_FIGURE = "outputs/figures/pca_clusters_2d.png"
+PCA_FIGURE = "outputs/figures/clusters_pca.png"
 PLOT_SAMPLE = 8000
 
 

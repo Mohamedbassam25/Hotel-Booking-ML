@@ -96,7 +96,9 @@ def page_dataset():
 def page_comparison():
     st.header("Model comparison")
     st.subheader("Clustering: baseline versus tuned, one common 5,000-row sample")
-    csv_table("clustering_comparison.csv")
+    csv_table("comparison_clustering.csv", "One row per algorithm and version, the same six rows that "
+                                            "outputs/results_clustering.csv holds in the shared schema.")
+    csv_table("results_clustering.csv")
     st.caption("Every algorithm is scored at its best eligible configuration. The deployed model is "
                "K-Means with k = 5 on all training rows, chosen on the inertia elbow and the 1% rule.")
     st.subheader("Regression: baseline versus tuned")
@@ -260,7 +262,7 @@ def page_clustering():
             row = profile().set_index("cluster").loc[cluster]
             st.write(f"**Cluster {cluster}, {row['share_pct']:.1f}% of bookings.** {row['interpretation']}")
     st.subheader("Two-dimensional view")
-    figure("pca_clusters_2d.png", "The deployed segmentation on the first two principal components")
+    figure("clusters_pca.png", "The deployed segmentation on the first two principal components")
     figure("clusters_elbow.png", "Inertia and silhouette against k")
 
 

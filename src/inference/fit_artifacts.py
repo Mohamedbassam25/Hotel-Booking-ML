@@ -18,6 +18,7 @@ Run from the repository root, after the README pipeline has produced data/:
     python src/inference/fit_artifacts.py
 """
 
+import argparse
 import json
 import subprocess
 import sys
@@ -87,7 +88,24 @@ def regression_scores():
     )
 
 
-def main():
+def parse_tasks(argv=None):
+    parser = argparse.ArgumentParser(description="Fit and save the inference artifacts.")
+    parser.add_argument(
+        "--tasks",
+        default="regression,classification,clustering",
+        help="comma-separated subset of regression, classification, clustering "
+             "(default: all three, which is what the application needs)",
+    )
+    args = parser.parse_args(argv)
+    tasks = [task.strip() for task in args.tasks.split(",") if task.strip()]
+    unknown = [task for task in tasks if task not in ("regression", "classification", "clustering")]
+    if unknown:
+        parser.error(f"unknown task(s): {', '.join(unknown)}")
+    return tasks
+
+
+def main(argv=None):
+    tasks = parse_tasks(argv)
     started = time.time()
     paths = {kind: artifact_path(kind) for kind in ("regression", "classification", "clustering")}
     for path in paths.values():
@@ -98,7 +116,10 @@ def main():
     print(f"dropped as post-booking: {dropped}")
 
     train_script = REPO_ROOT / "src" / "regression" / "train.py"
-    if train_script.exists():
+    if "regression" not in tasks:
+        print("\nskipping the regression artifact (not in --tasks)")
+        regression_source = "skipped"
+    elif train_script.exists():
         print("\n=== python src/regression/train.py ===", flush=True)
         completed = subprocess.run([sys.executable, str(train_script)], cwd=REPO_ROOT)
         if completed.returncode != 0:
@@ -112,29 +133,37 @@ def main():
         regression_source = "LinearRegression fitted by this script, no src/regression/train.py in the checkout"
     print(f"regression artifact: {paths['regression'].relative_to(REPO_ROOT)}")
 
-    cancel_pipeline = Pipeline([
-        ("pre", build_preprocessor(X)),
-        ("model", LogisticRegression(max_iter=1000)),
-    ])
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
-    probabilities = cross_val_predict(cancel_pipeline, X, y_cancel, cv=cv, method="predict_proba")[:, 1]
-    predictions = (probabilities >= CANCEL_THRESHOLD).astype(int)
-    cancel_scores = classification_metrics(y_cancel, predictions, probabilities)
-    cancel_scores = {key: (value if key == "confusion_matrix" else float(value)) for key, value in cancel_scores.items()}
-    cancel_scores["confusion_matrix"] = {k: int(v) for k, v in cancel_scores["confusion_matrix"].items()}
-    cancel_pipeline.fit(X, y_cancel)
-    joblib.dump(cancel_pipeline, paths["classification"])
-    print(f"classification artifact: {paths['classification'].relative_to(REPO_ROOT)}"
-          f"  F1 {cancel_scores['f1']:.3f}  ROC-AUC {cancel_scores['roc_auc']:.3f}")
+    if "classification" in tasks:
+        cancel_pipeline = Pipeline([
+            ("pre", build_preprocessor(X)),
+            ("model", LogisticRegression(max_iter=1000)),
+        ])
+        cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
+        probabilities = cross_val_predict(cancel_pipeline, X, y_cancel, cv=cv, method="predict_proba")[:, 1]
+        predictions = (probabilities >= CANCEL_THRESHOLD).astype(int)
+        cancel_scores = classification_metrics(y_cancel, predictions, probabilities)
+        cancel_scores = {key: (value if key == "confusion_matrix" else float(value)) for key, value in cancel_scores.items()}
+        cancel_scores["confusion_matrix"] = {k: int(v) for k, v in cancel_scores["confusion_matrix"].items()}
+        cancel_pipeline.fit(X, y_cancel)
+        joblib.dump(cancel_pipeline, paths["classification"])
+        print(f"classification artifact: {paths['classification'].relative_to(REPO_ROOT)}"
+              f"  F1 {cancel_scores['f1']:.3f}  ROC-AUC {cancel_scores['roc_auc']:.3f}")
+    else:
+        print("\nskipping the classification artifact (not in --tasks)")
+        cancel_scores = {}
 
-    X_segments = load_selected()
-    segmenter = kmeans_pipeline(X_segments, FINAL_K)
-    labels = segmenter.fit_predict(X_segments)
-    joblib.dump(segmenter, paths["clustering"])
-    sizes = np.bincount(labels, minlength=FINAL_K)
-    shares = {int(k): float(round(100.0 * v / len(labels), 2)) for k, v in enumerate(sizes)}
-    print(f"clustering artifact: {paths['clustering'].relative_to(REPO_ROOT)}"
-          f"  k = {FINAL_K}  sizes {sizes.tolist()}")
+    if "clustering" in tasks:
+        X_segments = load_selected()
+        segmenter = kmeans_pipeline(X_segments, FINAL_K)
+        labels = segmenter.fit_predict(X_segments)
+        joblib.dump(segmenter, paths["clustering"])
+        sizes = np.bincount(labels, minlength=FINAL_K)
+        shares = {int(k): float(round(100.0 * v / len(labels), 2)) for k, v in enumerate(sizes)}
+        print(f"clustering artifact: {paths['clustering'].relative_to(REPO_ROOT)}"
+              f"  k = {FINAL_K}  sizes {sizes.tolist()}")
+    else:
+        print("\nskipping the clustering artifact (not in --tasks)")
+        sizes, shares = np.zeros(FINAL_K, dtype=int), {}
 
     (REPO_ROOT / "artifacts" / "defaults.json").write_text(json.dumps(default_row(X), indent=2), encoding="utf-8")
 

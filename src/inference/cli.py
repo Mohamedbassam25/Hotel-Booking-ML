@@ -49,7 +49,8 @@ TUNE_SCRIPTS = {
 }
 COMPARISON_TABLES = {
     "clustering": ["clustering_kmeans_search.csv", "clustering_hierarchical_search.csv",
-                   "clustering_gmm_search.csv", "clustering_comparison.csv"],
+                   "clustering_gmm_search.csv", "results_clustering.csv",
+                   "comparison_clustering.csv", "clusters_profile.csv"],
     "regression": ["results_regression.csv"],
     "classification": ["results_classification.csv"],
 }
@@ -140,9 +141,10 @@ def command_cluster(args) -> int:
     print("\nDeployed segmentation: K-Means, k = 5, fitted on all training rows")
     print(profile[["bookings", "share_pct", "mean_LeadTime", "mean_TotalNights",
                    "mean_TotalGuests", "mean_ADR", "dominant_segment"]].to_string())
-    print("\nfigures: outputs/figures/pca_clusters_2d.png, outputs/figures/clusters_elbow.png,"
+    print("\nfigures: outputs/figures/clusters_pca.png, outputs/figures/clusters_elbow.png,"
           " outputs/figures/clusters_dendrogram.png")
-    print("comparison table: outputs/clustering_comparison.csv")
+    print("comparison table: outputs/comparison_clustering.csv")
+    print("shared results table: outputs/results_clustering.csv")
     if args.predict:
         print()
         return _predict("segment", args)

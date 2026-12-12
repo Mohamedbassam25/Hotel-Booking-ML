@@ -1,4 +1,4 @@
-# NOTES - Clustering (Task C)
+﻿# NOTES - Clustering (Task C)
 
 Task C on the corrected training set (`data/X_train.csv`, 40,852 rows). Every number
 below is printed by the scripts in `src/clustering/`; none is estimated by hand.
@@ -133,9 +133,9 @@ IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be bui
 
 | Command (run from the repository root) | Writes |
 | --- | --- |
-| `python src/clustering/compare.py` | `outputs/clustering_comparison.csv` |
+| `python src/clustering/compare.py` | `outputs/comparison_clustering.csv` and `outputs/results_clustering.csv` |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
-| `python src/clustering/pca_clusters.py` | `outputs/figures/pca_clusters_2d.png` |
+| `python src/clustering/pca_clusters.py` | `outputs/figures/clusters_pca.png` |
 
 Run them after the pipeline in the README (steps 1-8), because they read
 `data/X_train.csv` and `data/y_adr_train.csv` and those files are not in the repository.
@@ -146,8 +146,11 @@ it, and `ADR` is clipped at 238.07 inside `load_selected`.
 `compare.py` fits nothing for the table. It reads the three search tables from sections 3 and
 4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
 `clustering_gmm_search.csv`) and lays them side by side, so every row in the table below is a
-number one of those scripts printed. Its only fit is the deployed K-Means, reported on its own
-at the end of its output and not mixed into the table.
+number one of those scripts printed. It writes the same six rows twice: `outputs/comparison_clustering.csv`
+as one wide table for reading, and `outputs/results_clustering.csv` through
+`src/evaluation/record.py`, so clustering sits in the same `results_<task>.csv` schema as regression.
+Its only fit is the deployed K-Means, reported on its own at the end of its output and not mixed
+into the table.
 
 ### 5.2 Baseline versus tuned, all three algorithms on the same 5,000 rows
 
@@ -229,7 +232,7 @@ question is answered in the classification notes.
 
 ### 5.4 The PCA two-dimensional view
 
-`outputs/figures/pca_clusters_2d.png` projects the deployed segmentation on the first two
+`outputs/figures/clusters_pca.png` projects the deployed segmentation on the first two
 principal components: an 8,000-booking seeded sample of the training set, one marker per
 cluster centroid, cluster sizes in the legend.
 

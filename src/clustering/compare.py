@@ -10,8 +10,16 @@ the algorithms already wrote:
 
 Baseline is k = 5 for every algorithm, the configuration each script started
 from. Tuned is the highest silhouette among the configurations that pass the
-same 1% eligibility rule used by all three searches. The table is written to
-outputs/clustering_comparison.csv.
+same 1% eligibility rule used by all three searches.
+
+Two files are written from the same six rows:
+
+    outputs/comparison_clustering.csv   the wide table, one row per algorithm and
+                                        version, for reading and for the report
+    outputs/results_clustering.csv      the same six rows through
+                                        src/evaluation/record.py log_result, so
+                                        clustering sits in the same
+                                        results_<task>.csv schema as regression
 
 The deployable configuration is K-Means with k = 5 fitted on all 40,852
 training rows. It is reported on its own, as the protocol in NOTES.md says, and
@@ -30,6 +38,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from src.evaluation.record import log_result
 from src.clustering.baseline import (
     FINAL_K,
     MIN_CLUSTER_SHARE,
@@ -44,7 +53,10 @@ from src.clustering.baseline import (
 KMEANS_TABLE = "outputs/clustering_kmeans_search.csv"
 HIERARCHICAL_TABLE = "outputs/clustering_hierarchical_search.csv"
 GMM_TABLE = "outputs/clustering_gmm_search.csv"
-COMPARISON_TABLE = "outputs/clustering_comparison.csv"
+COMPARISON_TABLE = "outputs/comparison_clustering.csv"
+RESULTS_TABLE = "outputs/results_clustering.csv"
+CV_LABEL = "5,000-row common evaluation sample, seed 42"
+CONFIG_MODEL_NAMES = {"KMeans": "KMeans", "Agglomerative": "AgglomerativeClustering", "GMM": "GaussianMixture"}
 
 
 def best_eligible(table, eligible_column="eligible"):
@@ -66,6 +78,7 @@ def row_from(algorithm, version, configuration, source, values, k):
         "min_share_pct": float(values["min_share_pct"]),
         "eligible": bool(values["eligible"]),
         "source": source,
+        "fit_seconds": None if values.get("fit_seconds") is None else float(values["fit_seconds"]),
     }
 
 
@@ -102,7 +115,7 @@ def collect():
 
     return pd.DataFrame(rows)[[
         "algorithm", "version", "configuration", "k", "silhouette",
-        "davies_bouldin", "min_share_pct", "eligible", "source",
+        "davies_bouldin", "min_share_pct", "eligible", "source", "fit_seconds",
     ]]
 
 
@@ -125,16 +138,39 @@ def deployable():
     }
 
 
+def write_results(table):
+    """Log the same six rows in the shared results_<task>.csv schema."""
+    for _, row in table.iterrows():
+        log_result(
+            "clustering",
+            CONFIG_MODEL_NAMES[row["algorithm"]],
+            row["version"],
+            {
+                "silhouette": row["silhouette"],
+                "davies_bouldin": row["davies_bouldin"],
+                "min_share_pct": row["min_share_pct"],
+                "eligible": bool(row["eligible"]),
+                "k": int(row["k"]),
+            },
+            params={"configuration": row["configuration"], "k": int(row["k"])},
+            fit_seconds=None if pd.isna(row["fit_seconds"]) else float(row["fit_seconds"]),
+            cv=CV_LABEL,
+        )
+    print("saved:", RESULTS_TABLE, "through src/evaluation/record.py")
+
+
 def main():
     Path(COMPARISON_TABLE).parent.mkdir(parents=True, exist_ok=True)
     table = collect()
-    table.to_csv(COMPARISON_TABLE, index=False)
+    wide = table.drop(columns=["fit_seconds"])
+    wide.to_csv(COMPARISON_TABLE, index=False)
+    write_results(table)
 
     print("columns used for clustering:", SELECTED_COLS)
     print("eligibility rule: every cluster at least", MIN_CLUSTER_SHARE, "% of the evaluation sample")
     print("evaluation sample for every row below: 5,000 rows, seed 42")
     print()
-    print(table.to_string(index=False))
+    print(wide.to_string(index=False))
     print()
     print("saved:", COMPARISON_TABLE)
     print()

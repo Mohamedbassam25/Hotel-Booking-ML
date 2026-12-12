@@ -1,4 +1,4 @@
-# Hotel-Booking-ML
+﻿# Hotel-Booking-ML
 
 
 Binary classification of hotel booking cancellations (IsCanceled) and ADR regression
@@ -59,9 +59,9 @@ Run after the pipeline above, from the repository root.
 1. `python src/clustering/baseline.py` - K-Means search on the 5,000-row evaluation sample, writes `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png`
 2. `python src/clustering/hierarchical.py` - ward search on the same sample, writes `outputs/clustering_hierarchical_search.csv` and `outputs/figures/clusters_dendrogram.png`
 3. `python src/clustering/gmm.py` - GMM search on the same sample, writes `outputs/clustering_gmm_search.csv`
-4. `python src/clustering/compare.py` - reads the three search tables, writes `outputs/clustering_comparison.csv`
+4. `python src/clustering/compare.py` - reads the three search tables, writes `outputs/comparison_clustering.csv` and `outputs/results_clustering.csv`
 5. `python src/clustering/clusters_profile.py` - writes `outputs/clusters_profile.csv`
-6. `python src/clustering/pca_clusters.py` - writes `outputs/figures/pca_clusters_2d.png`
+6. `python src/clustering/pca_clusters.py` - writes `outputs/figures/clusters_pca.png`
 
 Steps 1-3 fit the models and their results are already committed. Steps 4-6 build the comparison
 pack and only read what is in the repository plus the split files. Re-running step 1 overwrites
