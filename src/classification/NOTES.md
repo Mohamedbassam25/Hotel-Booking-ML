@@ -43,22 +43,23 @@ We predict cancellation at the moment the booking is confirmed.
 
 ## 3. Baseline result
 
-Model: `LogisticRegression(max_iter=1000)` inside a Pipeline with `build_preprocessor`. The only non-default setting is `max_iter`, raised so the solver converges on the one-hot columns; it is not tuning.
+Three untuned models, each inside a Pipeline with `build_preprocessor`: `LogisticRegression(max_iter=1000)`, `DecisionTreeClassifier(random_state=42)` and `RandomForestClassifier(random_state=42)`. Every other setting is the scikit-learn default; `max_iter` is raised only so the solver converges on the one-hot columns, and `n_jobs=-1` only speeds up the forest. None of this is tuning.
 
-- Method: 5-fold stratified cross-validation on the training set only (40,852 rows, 25 input columns, 30.8% cancellations). The test set was not opened.
-- Accuracy: 0.7564
-- Precision (class 1): 0.6587
-- Recall (class 1): 0.4319
-- F1 (class 1): 0.5217
-- ROC-AUC: 0.7946
-- Average precision (PR-AUC): 0.6440
+- Method: chronological 5-fold (booking date) on the training set only (40,852 rows, 25 input columns). Each fold trains on earlier bookings and validates on the next block of later bookings, the same folds that `run_search` uses for tuning. The test set was not opened.
+- Scored rows: 38,606 of 40,852. The first block of bookings is only ever training data, so it is never scored. The cancellation rate among the scored rows is 30.7%.
+- All class metrics are for the cancellation class (1), computed on the pooled validation predictions.
 
-All class metrics are for the cancellation class (1), computed from out-of-fold predictions.
+| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Fit seconds |
+|---|---|---|---|---|---|---|---|
+| LogisticRegression | 0.7236 | 0.5614 | 0.4495 | 0.4993 | 0.7467 | 0.5748 | 1.0 |
+| DecisionTreeClassifier | 0.6689 | 0.4663 | 0.5536 | 0.5062 | 0.6367 | 0.3953 | 0.8 |
+| RandomForestClassifier | 0.7560 | 0.6287 | 0.4987 | 0.5562 | 0.7862 | 0.6065 | 1.5 |
 
-| | predicted cancel | predicted no cancel |
-|---|---|---|
-| actual cancel | TP = 5428 | FN = 7139 |
-| actual no cancel | FP = 2813 | TN = 25472 |
+| Model | TP | FN | FP | TN |
+|---|---|---|---|---|
+| LogisticRegression | 5320 | 6515 | 4156 | 22615 |
+| DecisionTreeClassifier | 6552 | 5283 | 7498 | 19273 |
+| RandomForestClassifier | 5902 | 5933 | 3485 | 23286 |
 
 ## 4. Interpretation
 
