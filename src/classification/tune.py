@@ -116,7 +116,7 @@ def main(refit_only=False):
     folds = chronological_folds(booking_dates, len(X), config)
 
     mode = "refit only, from the saved search results" if refit_only else "search, then refit"
-    print(f"tuning {TASK} models, {CV_LABEL}, training set only")
+    print(f"tuning {TASK} models ({mode}), {CV_LABEL}, training set only")
     print("selection metric:", selection["metric"], f"({selection['direction']}, scoring={selection['scoring']})")
     print()
 
@@ -145,7 +145,6 @@ def main(refit_only=False):
     best_name = max(tuned, key=lambda name: tuned[name][selection["metric"]])
     print(f"selected model (highest tuned {selection['metric']}):", best_name, round(float(tuned[best_name][selection['metric']]), 4))
     print("saved: outputs/results_classification.csv and outputs/tuning/classification_<model>.json")
-
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Tune the three classification models and log the tuned rows.")
