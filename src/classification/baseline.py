@@ -1,48 +1,129 @@
 import re
 import sys
+import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+from sklearn.base import clone
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
+from sklearn.tree import DecisionTreeClassifier
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.evaluation.metrics import classification_metrics
+from src.evaluation.record import log_result
 from src.preprocessing.pipeline import build_preprocessor
+from src.tuning.search import _chronological_folds, _load_config, _training_booking_dates
 
+TASK = "classification"
 # Columns that are only known after the booking is confirmed.
 POST_BOOKING_COLS = ["BookingChanges", "DaysInWaitingList", "AssignedRoomType"]
-N_FOLDS = 5
-RANDOM_STATE = 42
+CV_LABEL = "chronological 5-fold (booking date)"
 
 
-def update_notes_md(notes_path: Path, n_rows: int, n_cols: int, cancel_rate: float, metrics: dict) -> None:
+def model_names(config=None):
+    config = config or _load_config()
+    return list(config["tasks"][TASK]["models"])
+
+
+def make_estimator(name, seed):
+    if name == "LogisticRegression":
+        return LogisticRegression(max_iter=1000)
+    if name == "DecisionTreeClassifier":
+        return DecisionTreeClassifier(random_state=seed)
+    if name == "RandomForestClassifier":
+        return RandomForestClassifier(random_state=seed, n_jobs=-1)
+    raise ValueError(f"Unknown classification model: {name}")
+
+
+def build_pipeline(name, X, seed):
+    return Pipeline([
+        ("pre", build_preprocessor(X)),
+        ("model", make_estimator(name, seed)),
+    ])
+
+
+def load_training_data(config=None):
+    """Training rows only. The test files are never opened here."""
+    config = config or _load_config()
+    paths = config["paths"]["data"]
+    X = pd.read_csv(REPO_ROOT / paths["x_train"])
+    y = pd.read_csv(REPO_ROOT / paths["y_train"])["IsCanceled"]
+    if len(X) != len(y):
+        raise ValueError("X_train and y_train row counts differ")
+    # The booking dates are rebuilt from the full column set, so this must run before the drop.
+    booking_dates = _training_booking_dates(REPO_ROOT / paths["features"], X, config["seed"])
+    X = X.drop(columns=[c for c in POST_BOOKING_COLS if c in X.columns])
+    return X, y, booking_dates
+
+
+def chronological_folds(booking_dates, n_rows, config=None):
+    config = config or _load_config()
+    return _chronological_folds(booking_dates, n_rows, config["cv_folds"])
+
+
+def evaluate(pipeline, X, y, folds):
+    """Fit a clone on each training part, predict each validation part, score all of them together.
+
+    TimeSeriesSplit never validates the first chunk of rows, so cross_val_predict cannot be used.
+    """
+    labels = np.zeros(len(y), dtype=int)
+    probabilities = np.zeros(len(y))
+    scored = np.zeros(len(y), dtype=bool)
+    fit_seconds = 0.0
+    for train_idx, valid_idx in folds:
+        model = clone(pipeline)
+        start = time.perf_counter()
+        model.fit(X.iloc[train_idx], y.iloc[train_idx])
+        fit_seconds += time.perf_counter() - start
+        labels[valid_idx] = model.predict(X.iloc[valid_idx])
+        probabilities[valid_idx] = model.predict_proba(X.iloc[valid_idx])[:, 1]
+        scored[valid_idx] = True
+    y_true = y.to_numpy()[scored]
+    y_pred = labels[scored]
+    y_proba = probabilities[scored]
+    return classification_metrics(y_true, y_pred, y_proba), fit_seconds, y_true, y_pred, y_proba
+
+
+def update_notes_md(notes_path: Path, n_train: int, n_cols: int, n_scored: int, cancel_rate: float, results: dict) -> None:
     """Replaces only Section 3 (Baseline result) in NOTES.md without touching anything else."""
     if not notes_path.exists():
         raise FileNotFoundError(f"Could not find {notes_path}")
 
-    cm = metrics["confusion_matrix"]
+    metric_rows = "\n".join(
+        f"| {name} | {m['accuracy']:.4f} | {m['precision']:.4f} | {m['recall']:.4f} | {m['f1']:.4f} "
+        f"| {m['roc_auc']:.4f} | {m['average_precision']:.4f} | {seconds:.1f} |"
+        for name, (m, seconds) in results.items()
+    )
+    matrix_rows = "\n".join(
+        f"| {name} | {m['confusion_matrix']['tp']} | {m['confusion_matrix']['fn']} "
+        f"| {m['confusion_matrix']['fp']} | {m['confusion_matrix']['tn']} |"
+        for name, (m, _) in results.items()
+    )
     new_section = (
         "## 3. Baseline result\n\n"
-        "Model: `LogisticRegression(max_iter=1000)` inside a Pipeline with `build_preprocessor`. "
-        "The only non-default setting is `max_iter`, raised so the solver converges on the one-hot columns; it is not tuning.\n\n"
-        f"- Method: {N_FOLDS}-fold stratified cross-validation on the training set only "
-        f"({n_rows:,} rows, {n_cols} input columns, {cancel_rate * 100:.1f}% cancellations). The test set was not opened.\n"
-        f"- Accuracy: {metrics['accuracy']:.4f}\n"
-        f"- Precision (class 1): {metrics['precision']:.4f}\n"
-        f"- Recall (class 1): {metrics['recall']:.4f}\n"
-        f"- F1 (class 1): {metrics['f1']:.4f}\n"
-        f"- ROC-AUC: {metrics['roc_auc']:.4f}\n"
-        f"- Average precision (PR-AUC): {metrics['average_precision']:.4f}\n\n"
-        "All class metrics are for the cancellation class (1), computed from out-of-fold predictions.\n\n"
-        "| | predicted cancel | predicted no cancel |\n"
-        "|---|---|---|\n"
-        f"| actual cancel | TP = {cm['tp']} | FN = {cm['fn']} |\n"
-        f"| actual no cancel | FP = {cm['fp']} | TN = {cm['tn']} |"
+        "Three untuned models, each inside a Pipeline with `build_preprocessor`: "
+        "`LogisticRegression(max_iter=1000)`, `DecisionTreeClassifier(random_state=42)` and "
+        "`RandomForestClassifier(random_state=42)`. Every other setting is the scikit-learn default; "
+        "`max_iter` is raised only so the solver converges on the one-hot columns, and `n_jobs=-1` only speeds up the forest. "
+        "None of this is tuning.\n\n"
+        f"- Method: {CV_LABEL} on the training set only ({n_train:,} rows, {n_cols} input columns). "
+        "Each fold trains on earlier bookings and validates on the next block of later bookings, "
+        "the same folds that `run_search` uses for tuning. The test set was not opened.\n"
+        f"- Scored rows: {n_scored:,} of {n_train:,}. The first block of bookings is only ever training data, "
+        f"so it is never scored. The cancellation rate among the scored rows is {cancel_rate * 100:.1f}%.\n"
+        "- All class metrics are for the cancellation class (1), computed on the pooled validation predictions.\n\n"
+        "| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC | Fit seconds |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        f"{metric_rows}\n\n"
+        "| Model | TP | FN | FP | TN |\n"
+        "|---|---|---|---|---|\n"
+        f"{matrix_rows}"
     )
 
     content = notes_path.read_text(encoding="utf-8")
@@ -51,7 +132,8 @@ def update_notes_md(notes_path: Path, n_rows: int, n_cols: int, cancel_rate: flo
     pattern = re.compile(r"## 3\. Baseline result.*?(?=\n## |\Z)", re.DOTALL)
 
     if pattern.search(content):
-        updated_content = pattern.sub(new_section, content, count=1)
+        # The match swallows the blank line before the next heading, so put it back.
+        updated_content = pattern.sub(lambda _: new_section + "\n", content, count=1)
     else:
         # Appends the section at the end if "## 3. Baseline result" does not exist yet
         updated_content = content.rstrip() + "\n\n" + new_section + "\n"
@@ -61,38 +143,50 @@ def update_notes_md(notes_path: Path, n_rows: int, n_cols: int, cancel_rate: flo
 
 
 def main():
-    # Milestone 1 rule: training files only, the test files are never opened.
-    X = pd.read_csv(REPO_ROOT / "data" / "X_train.csv")
-    y = pd.read_csv(REPO_ROOT / "data" / "y_train.csv")["IsCanceled"]
-    assert len(X) == len(y), "X_train and y_train row counts differ"
-
-    dropped = [c for c in POST_BOOKING_COLS if c in X.columns]
-    X = X.drop(columns=dropped)
+    config = _load_config()
+    seed = config["seed"]
+    X, y, booking_dates = load_training_data(config)
+    folds = chronological_folds(booking_dates, len(X), config)
 
     print("rows:", len(X), "| input columns:", X.shape[1])
-    print("dropped as post-booking:", dropped)
-    print("cancel rate:", round(y.mean(), 3))
+    print("post-booking columns excluded:", POST_BOOKING_COLS)
+    print("cancel rate (all training rows):", round(float(y.mean()), 3))
+    print(f"baseline models, {CV_LABEL}, training set only")
+    print()
 
-    model = Pipeline([
-        ("pre", build_preprocessor(X)),
-        ("model", LogisticRegression(max_iter=1000)),
-    ])
+    results = {}
+    scored_true = None
+    for name in model_names(config):
+        pipeline = build_pipeline(name, X, seed)
+        metrics, fit_seconds, y_true, _, _ = evaluate(pipeline, X, y, folds)
+        path = log_result(
+            TASK,
+            name,
+            "baseline",
+            metrics,
+            params=pipeline.named_steps["model"].get_params(),
+            fit_seconds=fit_seconds,
+            cv=CV_LABEL,
+            config=config,
+        )
+        results[name] = (metrics, fit_seconds)
+        scored_true = y_true
 
-    cv = StratifiedKFold(n_splits=N_FOLDS, shuffle=True, random_state=RANDOM_STATE)
-    y_pred = cross_val_predict(model, X, y, cv=cv, method="predict")
-    y_proba = cross_val_predict(model, X, y, cv=cv, method="predict_proba")[:, 1]
+        print(name)
+        for key in ["accuracy", "precision", "recall", "f1", "roc_auc", "average_precision"]:
+            print(f"  {key:18s}: {metrics[key]:.4f}")
+        cm = metrics["confusion_matrix"]
+        print("  confusion matrix  :", f"TN={cm['tn']} FP={cm['fp']} FN={cm['fn']} TP={cm['tp']}")
+        print("  fit seconds       :", round(fit_seconds, 1))
 
-    print(f"LogisticRegression baseline, {N_FOLDS}-fold stratified CV on the training set only")
-    m = classification_metrics(y, y_pred, y_proba)
-    for k in ["accuracy", "precision", "recall", "f1", "roc_auc", "average_precision"]:
-        print(f"{k:18s}: {m[k]:.4f}")
-    cm = m["confusion_matrix"]
-    print("confusion matrix:", f"TN={cm['tn']} FP={cm['fp']} FN={cm['fn']} TP={cm['tp']}")
-    print(f"always-'no cancel' accuracy: {1 - y.mean():.4f}")
+    cancel_rate = float(scored_true.mean())
+    print()
+    print(f"scored rows: {len(scored_true)} | cancel rate among them: {cancel_rate:.3f}")
+    print(f"always-'no cancel' accuracy on scored rows: {1 - cancel_rate:.4f}")
+    print("saved:", path.relative_to(REPO_ROOT))
 
-    # Write results into NOTES.md inside the folder
     notes_file = Path(__file__).resolve().parent / "NOTES.md"
-    update_notes_md(notes_file, len(X), X.shape[1], float(y.mean()), m)
+    update_notes_md(notes_file, len(X), X.shape[1], len(scored_true), cancel_rate, results)
 
 
 if __name__ == "__main__":
