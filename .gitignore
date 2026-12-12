@@ -1,4 +1,4 @@
-.venv/
+﻿.venv/
 __pycache__/
 *.joblib
 *.pkl
@@ -9,4 +9,5 @@ data/X_test.csv
 data/y_train.csv
 data/y_test.csv
 data/y_adr_train.csv
-data/y_adr_test.csvartifacts/*.json
+data/y_adr_test.csv
+artifacts/*.json
