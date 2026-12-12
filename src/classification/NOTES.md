@@ -80,6 +80,7 @@ python src/classification/baseline.py
 python src/classification/tune.py
 python src/classification/tune.py --refit-only
 python src/classification/plots.py
+python src/classification/train.py
 ```
 
 `baseline.py` writes the three baseline rows to `outputs/results_classification.csv` (re-running replaces them) and refreshes Section 3 of this file. `tune.py` runs the searches in Section 7, writes `outputs/tuning/classification_<model>.json`, then refits each model with its best settings and logs a `tuned` row; the search for the forest takes about 2.5 minutes. `--refit-only` skips the search and reuses the saved JSON files.
@@ -128,3 +129,12 @@ Each model is refitted with its best settings and scored exactly like its baseli
 | `outputs/figures/classification_pr.png` | Precision against recall, PR-AUC 0.614, with the no-skill line at the cancellation rate (0.307). |
 
 The curves show that the threshold is a choice: moving along them trades missed cancellations against false alarms, and the 0.5 point is not necessarily the best one for the hotel.
+
+## 8. Final model and saved artifact
+
+- Selected model: the tuned row with the best F1 in `outputs/results_classification.csv`, which is `RandomForestClassifier` (F1 0.599), with the settings saved in `outputs/tuning/classification_RandomForestClassifier.json`. `selected_model()` in `tune.py` makes this choice, so rerunning the search can change the model without editing `train.py`.
+- `train()` in `src/classification/train.py` fits that pipeline (shared preprocessor plus model) on all 40,852 training rows and 25 input columns, then saves it with `joblib.dump(..., compress=3)` to `artifacts/classification.joblib`, the path set in `config.yaml`. It takes about 10 seconds and the file is about 16 MB. The test set is not opened; the single final evaluation on it belongs to `final_test.py`.
+- How to use the artifact: `joblib.load("artifacts/classification.joblib")` gives a plain scikit-learn Pipeline. `predict_proba` on a DataFrame with the 25 training columns returns the cancellation probability in column 1, and the application compares it with the 0.5 threshold. `train()` returns the path, model name, settings, fit seconds and column list.
+- `*.joblib` files are ignored by git, so each team member creates the file locally with `python src/classification/train.py` after the tuning step has produced the search results.
+- Checks run: the loaded file gives the same probabilities as a freshly fitted pipeline (largest difference 2e-16), and the columns have the same names and order as the data `fit_artifacts.py` uses.
+- Limitation: the balanced class weights push the forest toward predicting cancellations (at the 0.5 threshold it flags 36.3% of the scored bookings while 30.7% really cancel), so the probability should be read as a risk score, not as the literal chance that the booking cancels.
