@@ -77,8 +77,9 @@ Direct leakage: ReservationStatus and ReservationStatusDate are the answer itsel
 
 python src/classification/baseline.py 
 python src/classification/tune.py
+python src/classification/tune.py --refit-only
 
-baseline.py writes the three baseline rows to outputs/results_classification.csv (re-running replaces them) and refreshes Section 3 of this file. tune.py runs the searches in Section 7 and writes outputs/tuning/classification_<model>.json; the search for the forest takes about 2.5 minutes.
+`baseline.py` writes the three baseline rows to `outputs/results_classification.csv` (re-running replaces them) and refreshes Section 3 of this file. `tune.py` runs the searches in Section 7, writes `outputs/tuning/classification_<model>.json`, then refits each model with its best settings and logs a `tuned` row; the search for the forest takes about 2.5 minutes. `--refit-only` skips the search and reuses the saved JSON files.
 
 ## 7. Hyperparameter search
 
@@ -93,3 +94,22 @@ baseline.py writes the three baseline rows to outputs/results_classification.csv
 | RandomForestClassifier | `n_estimators` in {100, 200, 300}; `max_depth` in {8, 12, 16, None}; `min_samples_leaf` in {1, 3, 5, 10, 20}; `max_features` in {sqrt, 0.5}; `class_weight` in {None, balanced} | 12 of 240 | `n_estimators` = 300, `max_depth` = 16, `min_samples_leaf` = 10, `max_features` = 0.5, `class_weight` = balanced | 0.5619 |
 
 The best mean CV F1 is the average of the five per-fold scores during the search, so it is not the same number as the pooled F1 in the results table. `class_weight` = balanced won for all three models, which trades precision for recall on the 31% cancellation class. The first run picked the edge of two grids (`C` = 0.01 and `min_samples_leaf` = 10), so both grids were widened by one value; the best settings stayed inside the grid, which means the grid is wide enough. The forest search tried only 12 of 240 combinations to keep it affordable, so the best forest is the best of a sample, not a guaranteed optimum.
+
+### Baseline vs tuned
+
+Each model is refitted with its best settings and scored exactly like its baseline: same chronological folds, same pooled validation predictions, class 1 metrics. Both rows are in `outputs/results_classification.csv`.
+
+| Model | Stage | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|---|---|
+| LogisticRegression | baseline | 0.7236 | 0.5614 | 0.4495 | 0.4993 | 0.7467 | 0.5748 |
+| LogisticRegression | tuned | 0.6798 | 0.4845 | 0.6936 | 0.5705 | 0.7537 | 0.5680 |
+| DecisionTreeClassifier | baseline | 0.6689 | 0.4663 | 0.5536 | 0.5062 | 0.6367 | 0.3953 |
+| DecisionTreeClassifier | tuned | 0.6796 | 0.4842 | 0.6948 | 0.5707 | 0.7564 | 0.5838 |
+| RandomForestClassifier | baseline | 0.7560 | 0.6287 | 0.4987 | 0.5562 | 0.7862 | 0.6065 |
+| RandomForestClassifier | tuned | 0.7315 | 0.5525 | 0.6537 | 0.5989 | 0.7845 | 0.6144 |
+
+1. F1 improved for all three models: LogisticRegression 0.499 to 0.571, DecisionTree 0.506 to 0.571 and RandomForest 0.556 to 0.599.
+2. For LogisticRegression and RandomForest the gain comes from recall (0.450 to 0.694 and 0.499 to 0.654), bought with lower precision and lower accuracy (0.724 to 0.680 and 0.756 to 0.732). `class_weight` = balanced moves the decision point toward predicting a cancellation, so the models catch more real cancellations and raise more false alarms. Their ROC-AUC barely moved (0.747 to 0.754 and 0.786 to 0.785), so these two models did not learn to separate the classes better; they only operate at a better point for F1.
+3. The DecisionTree is the one that really improved: ROC-AUC rose from 0.637 to 0.756 and accuracy rose slightly (0.669 to 0.680). Limiting the tree with `min_samples_leaf` = 50 stopped it memorising the training bookings.
+4. Selected model: the tuned RandomForestClassifier has the highest F1 (0.599) and also the highest ROC-AUC (0.785) and PR-AUC (0.614) of the three tuned models. It still misses about a third of the cancellations (4,098 of 11,835 scored cancellations), so the hotel should treat its output as a risk ranking, not a certainty.
+5. These tuned scores are slightly optimistic because the settings were chosen on the same folds; the held-out test set is only used once, at the end.
