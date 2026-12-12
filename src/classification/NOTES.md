@@ -71,13 +71,16 @@ Three untuned models, each inside a Pipeline with `build_preprocessor`: `Logisti
 
 ## 5. Leakage risks
 
-Direct leakage: ReservationStatus and ReservationStatusDate are the answer itself in another form, so they were removed in features.py and must never return under any name. Timing leakage: BookingChanges, DaysInWaitingList and AssignedRoomType are recorded after the booking, and BookingChanges in particular correlates strongly with cancellation, so they are excluded. Target leakage: IsCanceled is kept in a separate file (y_train.csv) and is not in X_train.csv. Preprocessing leakage: the imputer, scaler and one-hot encoder sit inside the Pipeline, so they are fitted only on each fold's training rows. Guest-history leakage: IsRepeatedGuest and PreviousCancellations describe the guest's past, and with a random split the same guest can land in both train and validation. In Milestone 2 the baselines use chronological folds, so validation bookings always come after training bookings; this removes the look-ahead but not repeat guests, because one guest can still appear on both sides of a fold. Split leakage: folds are built with TimeSeriesSplit on the booking date (arrival date minus LeadTime), the same folds run_search uses, so baseline and tuned scores are comparable; the cancellation rate is not forced equal across folds (30.7% among the scored rows, 30.8% overall). Another known limitation: the 99th-percentile outlier caps in outliers.py were computed on the whole training split before cross-validation, so validation rows influenced them slightly.
+Direct leakage: `ReservationStatus` and `ReservationStatusDate` are the answer itself in another form, so they were removed in `features.py` and must never return under any name. Timing leakage: `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` are recorded after the booking, and `BookingChanges` in particular correlates strongly with cancellation, so they are excluded. Target leakage: `IsCanceled` is kept in a separate file `y_train.csv` and is not in `X_train.csv`. Preprocessing leakage: the imputer, scaler and one-hot encoder sit inside the Pipeline, so they are fitted only on each fold's training rows. Guest-history leakage: `IsRepeatedGuest` and `PreviousCancellations` describe the guest's past, and with a random split the same guest can land in both train and validation. In Milestone 2 the baselines use chronological folds, so validation bookings always come after training bookings; this removes the look-ahead but not repeat guests, because one guest can still appear on both sides of a fold. Split leakage: folds are built with `TimeSeriesSplit` on the booking date (arrival date minus `LeadTime`), the same folds `run_search` uses, so baseline and tuned scores are comparable; the cancellation rate is not forced equal across folds (30.7% among the scored rows, 30.8% overall). Tuning leakage: the best settings were chosen on the same folds that score them, so the tuned numbers are slightly optimistic; the test set was not used for tuning. Another known limitation: the 99th-percentile outlier caps in `outliers.py` were computed on the whole training split before cross-validation, so validation rows influenced them slightly.
 
 ## 6. How to run
 
+```
 python src/classification/baseline.py 
 python src/classification/tune.py
 python src/classification/tune.py --refit-only
+python src/classification/plots.py
+```
 
 `baseline.py` writes the three baseline rows to `outputs/results_classification.csv` (re-running replaces them) and refreshes Section 3 of this file. `tune.py` runs the searches in Section 7, writes `outputs/tuning/classification_<model>.json`, then refits each model with its best settings and logs a `tuned` row; the search for the forest takes about 2.5 minutes. `--refit-only` skips the search and reuses the saved JSON files.
 
@@ -109,7 +112,19 @@ Each model is refitted with its best settings and scored exactly like its baseli
 | RandomForestClassifier | tuned | 0.7315 | 0.5525 | 0.6537 | 0.5989 | 0.7845 | 0.6144 |
 
 1. F1 improved for all three models: LogisticRegression 0.499 to 0.571, DecisionTree 0.506 to 0.571 and RandomForest 0.556 to 0.599.
-2. For LogisticRegression and RandomForest the gain comes from recall (0.450 to 0.694 and 0.499 to 0.654), bought with lower precision and lower accuracy (0.724 to 0.680 and 0.756 to 0.732). `class_weight` = balanced moves the decision point toward predicting a cancellation, so the models catch more real cancellations and raise more false alarms. Their ROC-AUC barely moved (0.747 to 0.754 and 0.786 to 0.785), so these two models did not learn to separate the classes better; they only operate at a better point for F1.
+2. For LogisticRegression and RandomForest the gain comes from recall (0.450 to 0.694 and 0.499 to 0.654), bought with lower precision and lower accuracy (0.724 to 0.680 and 0.756 to 0.732). `class_weight` = balanced moves the decision point toward predicting a cancellation, so the models catch more real cancellations and raise more false alarms. Their ROC-AUC barely moved (0.747 to 0.754 and 0.786 to 0.784), so these two models did not learn to separate the classes better; they only operate at a better point for F1.
 3. The DecisionTree is the one that really improved: ROC-AUC rose from 0.637 to 0.756 and accuracy rose slightly (0.669 to 0.680). Limiting the tree with `min_samples_leaf` = 50 stopped it memorising the training bookings.
-4. Selected model: the tuned RandomForestClassifier has the highest F1 (0.599) and also the highest ROC-AUC (0.785) and PR-AUC (0.614) of the three tuned models. It still misses about a third of the cancellations (4,098 of 11,835 scored cancellations), so the hotel should treat its output as a risk ranking, not a certainty.
+4. Selected model: the tuned RandomForestClassifier has the highest F1 (0.599) and also the highest ROC-AUC (0.784) and PR-AUC (0.614) of the three tuned models. It still misses about a third of the cancellations (4,098 of 11,835 scored cancellations), so the hotel should treat its output as a risk ranking, not a certainty.
 5. These tuned scores are slightly optimistic because the settings were chosen on the same folds; the held-out test set is only used once, at the end.
+
+### Plots for the selected model
+
+`python src/classification/plots.py` picks the tuned model with the best F1 (RandomForestClassifier) and draws three figures from its pooled validation predictions on the training set, using the same chronological folds as the table above. The test set is not used. In each figure the orange point is the model at the default 0.5 threshold.
+
+| File | What it shows |
+|---|---|
+| `outputs/figures/classification_confusion_matrix.png` | Counts and row percentages: 65.4% of real cancellations are caught (7,737 of 11,835) and 23.4% of kept bookings are flagged by mistake (6,266 of 26,771). |
+| `outputs/figures/classification_roc.png` | True positive rate against false positive rate, AUC 0.784, with the chance line for reference. |
+| `outputs/figures/classification_pr.png` | Precision against recall, PR-AUC 0.614, with the no-skill line at the cancellation rate (0.307). |
+
+The curves show that the threshold is a choice: moving along them trades missed cancellations against false alarms, and the 0.5 point is not necessarily the best one for the hotel.
