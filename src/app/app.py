@@ -224,7 +224,7 @@ def page_predict():
     st.subheader("Result")
     adr_column, cancel_column, segment_column = st.columns(3)
     adr_column.metric("Predicted ADR", f"{result['adr']['adr']:.2f} per night",
-                      help=f"LinearRegression, cross-validated MAE {result['adr']['mae']:.2f}")
+                      help=f"cross-validated MAE {result['adr']['mae']:.2f}")
     cancel_column.metric("Cancellation probability", f"{result['cancel']['probability']:.1%}",
                          help=f"threshold {result['cancel']['threshold']}, ROC-AUC {result['cancel']['roc_auc']:.3f}")
     segment_column.metric("Segment", f"cluster {result['segment']['cluster']}",
@@ -281,7 +281,8 @@ def page_selected_model():
     first, second, third = st.columns(3)
     first.metric("ADR model", str(adr.get("selected_model") or "regression model"),
                  f"R2 {adr.get('scores', {}).get('r2', 0):.3f}")
-    second.metric("Cancellation model", "LogisticRegression", f"ROC-AUC {cancel.get('scores', {}).get('roc_auc', 0):.3f}")
+    second.metric("Cancellation model", str(cancel.get("selected_model") or "classification model"),
+                  f"ROC-AUC {cancel.get('scores', {}).get('roc_auc', 0):.3f}")
     third.metric("Segmentation", f"K-Means k = {len(segmenter.get('cluster_sizes', []))}",
                  f"smallest {min(segmenter.get('cluster_shares_pct', {}).values() or [0]):.2f}%")
     st.subheader("Cross-validated scores")
@@ -302,7 +303,7 @@ def page_selected_model():
 def page_artifacts():
     st.header("Saved artifacts")
     st.caption("Inference loads these files. Nothing is retrained when a prediction is made.")
-    paths = ["adr_model.joblib", "cancel_model.joblib", "segmenter.joblib", "defaults.json", "metadata.json"]
+    paths = ["regression.joblib", "classification.joblib", "kmeans.joblib", "defaults.json", "metadata.json"]
     rows = []
     for name in paths:
         path = REPO_ROOT / "artifacts" / name
