@@ -32,21 +32,32 @@ if str(REPO_ROOT) not in sys.path:
 from src.inference import predict as scoring
 
 OUTPUTS = REPO_ROOT / "outputs"
+CLUSTERING_REPORT_SCRIPT = "src/evaluation/compare_clustering.py"
+CLUSTERING_SEARCH_SCRIPTS = [
+    "src/clustering/baseline.py",
+    "src/clustering/hierarchical.py",
+    "src/clustering/gmm.py",
+]
+CLUSTERING_SUMMARY_SCRIPTS = [
+    "src/clustering/compare.py",
+    CLUSTERING_REPORT_SCRIPT,
+    "src/clustering/clusters_profile.py",
+    "src/clustering/pca_clusters.py",
+]
+CLASSIFICATION_BASELINE_SCRIPT = "src/classification/baseline.py"
+FIT_ARTIFACTS_SCRIPT = "src/inference/fit_artifacts.py"
 SCRIPTS = {
     "data": ["src/data/load_data.py", "src/data/inspect_data.py", "src/data/clean_data.py",
              "src/data/features.py", "src/preprocessing/split.py", "src/preprocessing/outliers.py",
-             "src/data/eda.py", "src/preprocessing/audit.py"],
+             "src/data/eda.py"],
     "regression": ["src/regression/train.py"],
- "classification": ["src/classification/baseline.py", "src/classification/train.py"],
-         "clustering": ["src/clustering/baseline.py", "src/clustering/hierarchical.py",
-                   "src/clustering/gmm.py", "src/clustering/compare.py",
-                   "src/clustering/clusters_profile.py", "src/clustering/pca_clusters.py"],
+    "classification": [CLASSIFICATION_BASELINE_SCRIPT, "src/classification/train.py"],
+    "clustering": CLUSTERING_SEARCH_SCRIPTS + CLUSTERING_SUMMARY_SCRIPTS,
 }
 TUNE_SCRIPTS = {
     "regression": ["src/regression/tune.py"],
     "classification": ["src/classification/tune.py"],
-    "clustering": ["src/clustering/baseline.py", "src/clustering/hierarchical.py",
-                   "src/clustering/gmm.py"],
+    "clustering": CLUSTERING_SEARCH_SCRIPTS,
 }
 COMPARISON_TABLES = {
     "clustering": ["clustering_kmeans_search.csv", "clustering_hierarchical_search.csv",
@@ -89,13 +100,18 @@ def command_analyze(args) -> int:
 
 
 def command_train(args) -> int:
-    tasks = SCRIPTS.keys() if args.task == "all" else [args.task]
-    for task in tasks:
-        code = run_scripts(SCRIPTS[task])
-        if code:
-            return code
-    print("\nartifacts are not rebuilt by training; run: python main.py fit-artifacts")
-    return 0
+    if args.task == "all":
+        return run_scripts([
+            *SCRIPTS["data"],
+            CLASSIFICATION_BASELINE_SCRIPT,
+            *SCRIPTS["clustering"],
+            FIT_ARTIFACTS_SCRIPT,
+        ])
+
+    code = run_scripts(SCRIPTS[args.task])
+    if code == 0 and args.task != "data":
+        print("\nTo build the full prediction bundle, run `python main.py fit-artifacts`.")
+    return code
 
 
 def command_tune(args) -> int:
@@ -128,7 +144,7 @@ def command_evaluate(args) -> int:
 def command_compare(args) -> int:
     tasks = ["regression", "classification", "clustering"] if args.task == "all" else [args.task]
     if "clustering" in tasks:
-        code = run_scripts(["src/clustering/compare.py"])
+        code = run_scripts([CLUSTERING_REPORT_SCRIPT])
         if code:
             return code
     if any(task in ("regression", "classification") for task in tasks):
@@ -140,10 +156,11 @@ def command_compare(args) -> int:
         print(f"\n=== outputs/{path.name} ===")
         print(pd.read_csv(path).to_string(index=False) if path.exists() else "not in the repository yet")
     return 0
+
+
 def command_cluster(args) -> int:
     if args.refresh:
-        code = run_scripts(["src/clustering/compare.py", "src/clustering/clusters_profile.py",
-                            "src/clustering/pca_clusters.py"])
+        code = run_scripts(CLUSTERING_SUMMARY_SCRIPTS)
         if code:
             return code
     profile = scoring.segment_profile()
@@ -193,8 +210,8 @@ def _load_booking(args) -> dict:
 
 
 def _predict(task: str, args) -> int:
-    booking = _load_booking(args)
     try:
+        booking = _load_booking(args)
         if task == "regression":
             result = scoring.predict_adr(booking)
             print(f"predicted ADR: {result['adr']:.2f} per night")
@@ -220,7 +237,7 @@ def _predict(task: str, args) -> int:
             print(f"  {result['description']}")
         return 0
     except scoring.BookingError as error:
-        print(str(error))
+        print(str(error), file=sys.stderr)
         return 2
 
 
@@ -236,7 +253,7 @@ def command_predict(args) -> int:
 
 
 def command_fit_artifacts(args) -> int:
-    return run_scripts(["src/inference/fit_artifacts.py"])
+    return run_scripts([FIT_ARTIFACTS_SCRIPT])
 
 
 def command_app(args) -> int:
@@ -259,7 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze = subparsers.add_parser("analyze", help="show dataset information and analysis results")
     analyze.set_defaults(func=command_analyze)
 
-    train = subparsers.add_parser("train", help="run a task's training scripts")
+    train = subparsers.add_parser("train", help="run training and build prediction artifacts when using all")
     train.add_argument("--task", default="all", choices=["all", "data", "regression", "classification", "clustering"])
     train.set_defaults(func=command_train)
 
