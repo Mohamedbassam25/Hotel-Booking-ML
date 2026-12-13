@@ -37,8 +37,8 @@ SCRIPTS = {
              "src/data/features.py", "src/preprocessing/split.py", "src/preprocessing/outliers.py",
              "src/data/eda.py", "src/preprocessing/audit.py"],
     "regression": ["src/regression/train.py"],
-    "classification": ["src/classification/baseline.py"],
-    "clustering": ["src/clustering/baseline.py", "src/clustering/hierarchical.py",
+ "classification": ["src/classification/baseline.py", "src/classification/train.py"],
+         "clustering": ["src/clustering/baseline.py", "src/clustering/hierarchical.py",
                    "src/clustering/gmm.py", "src/clustering/compare.py",
                    "src/clustering/clusters_profile.py", "src/clustering/pca_clusters.py"],
 }
@@ -98,12 +98,6 @@ def command_train(args) -> int:
 
 
 def command_tune(args) -> int:
-    if args.task not in TUNE_SCRIPTS:
-        print(f"no tuning script in the repository for {args.task} yet.")
-        print("tuning lives in src/regression/tune.py for regression and in")
-        print("src/clustering/baseline.py, hierarchical.py and gmm.py for clustering.")
-        print("No classification search script is committed yet.")
-        return 1
     return run_scripts(TUNE_SCRIPTS[args.task])
 
 
