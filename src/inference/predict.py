@@ -291,6 +291,7 @@ def predict_cancel(booking: dict) -> dict:
         "probability": round(probability, 4),
         "threshold": threshold,
         "will_cancel": probability >= threshold,
+        "model": artifacts["metadata"].get("models", {}).get("cancel", {}).get("selected_model"),
         "f1": scores.get("f1"),
         "roc_auc": scores.get("roc_auc"),
     }

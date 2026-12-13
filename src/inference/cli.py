@@ -44,6 +44,7 @@ SCRIPTS = {
 }
 TUNE_SCRIPTS = {
     "regression": ["src/regression/tune.py"],
+    "classification": ["src/classification/tune.py"],
     "clustering": ["src/clustering/baseline.py", "src/clustering/hierarchical.py",
                    "src/clustering/gmm.py"],
 }
@@ -206,7 +207,7 @@ def _predict(task: str, args) -> int:
             print(f"cancellation probability: {result['probability']:.4f} at threshold {result['threshold']}")
             print(f"  prediction: {verdict}")
             if result["f1"] is not None:
-                print(f"  model: LogisticRegression, cross-validated F1 {result['f1']:.3f},"
+                print(f"  model: {result['model']}, cross-validated F1 {result['f1']:.3f},"
                       f" ROC-AUC {result['roc_auc']:.3f}")
         else:
             result = scoring.predict_segment(booking, adr=getattr(args, "adr", None))
