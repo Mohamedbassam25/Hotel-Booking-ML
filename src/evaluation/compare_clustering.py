@@ -1,5 +1,3 @@
-"""Build the baseline-versus-tuned clustering report from saved results."""
-
 import json
 import sys
 from pathlib import Path
