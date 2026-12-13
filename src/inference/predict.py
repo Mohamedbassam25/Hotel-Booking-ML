@@ -316,7 +316,9 @@ def segment_frame(booking: dict, adr: float) -> pd.DataFrame:
         "MarketSegment": clean["MarketSegment"],
     }])
 
-
+def assign_cluster(frame: pd.DataFrame) -> int:
+    """The deployed segmenter's cluster for one clustering frame."""
+    return int(load_artifacts()["segmenter"].predict(frame)[0])
 def predict_segment(booking: dict, adr: float = None) -> dict:
     """Assign the booking to a cluster, using the ADR prediction when none is given."""
     artifacts = load_artifacts()
@@ -326,7 +328,7 @@ def predict_segment(booking: dict, adr: float = None) -> dict:
     else:
         source = "given"
     frame = segment_frame(booking, adr)
-    cluster = int(artifacts["segmenter"].predict(frame)[0])
+    cluster = assign_cluster(frame)
     profile = segment_profile()
     row = profile.loc[cluster]
     return {
