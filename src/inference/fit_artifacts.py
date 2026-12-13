@@ -29,7 +29,6 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +36,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from src.clustering.baseline import FINAL_K, RANDOM_STATE, adr_cap, kmeans_pipeline, load_selected
-from src.evaluation.metrics import classification_metrics
 from src.inference.predict import artifact_path, load_config
 from src.preprocessing.pipeline import build_preprocessor
 
@@ -88,6 +86,34 @@ def regression_scores():
     )
 
 
+def classification_scores():
+    """The selected classifier's scores, read from the team's results table."""
+    path = REPO_ROOT / "outputs" / "results_classification.csv"
+    if not path.exists():
+        return {}, None
+    table = pd.read_csv(path)
+    tuned = table[table["stage"] == "tuned"].sort_values("f1", ascending=False)
+    if tuned.empty:
+        return {}, None
+    best = tuned.iloc[0]
+    scores = {
+        "accuracy": float(best["accuracy"]),
+        "precision": float(best["precision"]),
+        "recall": float(best["recall"]),
+        "f1": float(best["f1"]),
+        "roc_auc": float(best["roc_auc"]),
+        "average_precision": float(best["average_precision"]),
+        "cv": str(best["cv"]),
+        "confusion_matrix": {
+            "tn": int(best["confusion_matrix_tn"]),
+            "fp": int(best["confusion_matrix_fp"]),
+            "fn": int(best["confusion_matrix_fn"]),
+            "tp": int(best["confusion_matrix_tp"]),
+        },
+    }
+    return scores, str(best["model"])
+
+
 def parse_tasks(argv=None):
     parser = argparse.ArgumentParser(description="Fit and save the inference artifacts.")
     parser.add_argument(
@@ -133,24 +159,25 @@ def main(argv=None):
         regression_source = "LinearRegression fitted by this script, no src/regression/train.py in the checkout"
     print(f"regression artifact: {paths['regression'].relative_to(REPO_ROOT)}")
 
-    if "classification" in tasks:
+    classification_script = REPO_ROOT / "src" / "classification" / "train.py"
+    if "classification" not in tasks:
+        print("\nskipping the classification artifact (not in --tasks)")
+        classification_source = "skipped"
+    elif classification_script.exists():
+        print("\n=== python src/classification/train.py ===", flush=True)
+        completed = subprocess.run([sys.executable, str(classification_script)], cwd=REPO_ROOT)
+        if completed.returncode != 0:
+            raise SystemExit("src/classification/train.py failed; artifacts were not written")
+        classification_source = "src/classification/train.py, the tuned model selected in outputs/results_classification.csv"
+    else:
         cancel_pipeline = Pipeline([
             ("pre", build_preprocessor(X)),
             ("model", LogisticRegression(max_iter=1000)),
         ])
-        cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
-        probabilities = cross_val_predict(cancel_pipeline, X, y_cancel, cv=cv, method="predict_proba")[:, 1]
-        predictions = (probabilities >= CANCEL_THRESHOLD).astype(int)
-        cancel_scores = classification_metrics(y_cancel, predictions, probabilities)
-        cancel_scores = {key: (value if key == "confusion_matrix" else float(value)) for key, value in cancel_scores.items()}
-        cancel_scores["confusion_matrix"] = {k: int(v) for k, v in cancel_scores["confusion_matrix"].items()}
         cancel_pipeline.fit(X, y_cancel)
         joblib.dump(cancel_pipeline, paths["classification"])
-        print(f"classification artifact: {paths['classification'].relative_to(REPO_ROOT)}"
-              f"  F1 {cancel_scores['f1']:.3f}  ROC-AUC {cancel_scores['roc_auc']:.3f}")
-    else:
-        print("\nskipping the classification artifact (not in --tasks)")
-        cancel_scores = {}
+        classification_source = "LogisticRegression fitted by this script, no src/classification/train.py in the checkout"
+    print(f"classification artifact: {paths['classification'].relative_to(REPO_ROOT)}")
 
     if "clustering" in tasks:
         X_segments = load_selected()
@@ -168,6 +195,7 @@ def main(argv=None):
     (REPO_ROOT / "artifacts" / "defaults.json").write_text(json.dumps(default_row(X), indent=2), encoding="utf-8")
 
     adr_scores, selected_regression = regression_scores()
+    cancel_scores, selected_classification = classification_scores()
     metadata = {
         "fitted_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "training_rows": int(len(X)),
@@ -186,14 +214,17 @@ def main(argv=None):
             },
             "cancel": {
                 "artifact": str(paths["classification"].relative_to(REPO_ROOT)),
-                "description": "LogisticRegression(max_iter=1000) inside build_preprocessor",
-                "cv": f"5-fold StratifiedKFold, seed {RANDOM_STATE}, out-of-fold on the training set",
-                "scores": cancel_scores,
+                "description": classification_source,
+                "selected_model": selected_classification,
+                "cv": cancel_scores.get("cv", "chronological 5-fold (booking date)"),
+                "scores": {k: cancel_scores[k] for k in (
+                    "accuracy", "precision", "recall", "f1", "roc_auc",
+                    "average_precision", "confusion_matrix") if k in cancel_scores},
             },
             "segmenter": {
                 "artifact": str(paths["clustering"].relative_to(REPO_ROOT)),
                 "description": f"KMeans k = {FINAL_K} on the five booking-time clustering inputs, ADR clipped at the training 99th percentile",
-                "training_rows": int(len(X_segments)),
+                "training_rows": int(len(X_segments)) if "clustering" in tasks else 0,
                 "cluster_sizes": sizes.tolist(),
                 "cluster_shares_pct": shares,
             },
