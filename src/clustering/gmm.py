@@ -24,7 +24,7 @@ from src.clustering.baseline import (
 from src.preprocessing.pipeline import build_preprocessor
 
 COMPONENTS = list(range(2, 11))
-COVARIANCE_TYPES = ["full", "diag"]
+COVARIANCE_TYPES = ["full", "diag", "tied", "spherical"]
 N_INIT = 3
 SEARCH_TABLE = "outputs/clustering_gmm_search.csv"
 
