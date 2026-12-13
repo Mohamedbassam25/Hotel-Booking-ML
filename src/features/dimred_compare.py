@@ -6,24 +6,20 @@ from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
 from sklearn.pipeline import Pipeline
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.evaluation.metrics import classification_metrics
+from src.classification.baseline import chronological_folds, evaluate, load_training_data
 from src.preprocessing.pipeline import build_preprocessor
 
-# Columns that are only known after the booking is confirmed (same rule as the classification baseline).
 POST_BOOKING_COLS = ["BookingChanges", "DaysInWaitingList", "AssignedRoomType"]
 N_FOLDS = 5
 RANDOM_STATE = 42
-PCA_COMPONENTS = 21  # keeps 95% of the variance, from src/features/dimred.py
+PCA_COMPONENTS = 21
 
-# (model name, estimator, feature spaces to run). The project asks for at least two
-# supervised models with and without PCA, and original/PCA/LDA for at least one model.
 RUNS = [
     ("LogisticRegression", lambda: LogisticRegression(max_iter=1000), ["Original", "PCA", "LDA"]),
     ("RandomForest", lambda: RandomForestClassifier(n_estimators=200, random_state=RANDOM_STATE, n_jobs=-1), ["Original", "PCA"]),
@@ -35,20 +31,14 @@ DIMRED = {
     "LDA": [("dimred", LinearDiscriminantAnalysis(n_components=1))],
 }
 
-# Width of the matrix that reaches the classifier for each feature space.
 N_FEATURES = {"Original": None, "PCA": PCA_COMPONENTS, "LDA": 1}
 
 
 def main():
-    X = pd.read_csv(REPO_ROOT / "data" / "X_train.csv")
-    y = pd.read_csv(REPO_ROOT / "data" / "y_train.csv")["IsCanceled"]
-    assert len(X) == len(y), "X_train and y_train row counts differ"
+    X, y, booking_dates = load_training_data()
+    folds = chronological_folds(booking_dates, len(X))
+    print("rows:", len(X), "| input columns:", X.shape[1], "| cv: chronological 5-fold (booking date)")
 
-    dropped = [c for c in POST_BOOKING_COLS if c in X.columns]
-    X = X.drop(columns=dropped)
-    print("rows:", len(X), "| input columns:", X.shape[1], "| dropped:", dropped)
-
-    cv = StratifiedKFold(n_splits=N_FOLDS, shuffle=True, random_state=RANDOM_STATE)
     rows = []
     for model_name, make_model, spaces in RUNS:
         for name in spaces:
@@ -57,9 +47,7 @@ def main():
                 *DIMRED[name],
                 ("model", make_model()),
             ])
-            y_pred = cross_val_predict(model, X, y, cv=cv, method="predict")
-            y_proba = cross_val_predict(model, X, y, cv=cv, method="predict_proba")[:, 1]
-            m = classification_metrics(y, y_pred, y_proba)
+            m, fit_seconds, _, _, _ = evaluate(model, X, y, folds)
             rows.append({
                 "model": model_name,
                 "features": name,
@@ -78,7 +66,6 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False)
 
-    # Same table as Markdown, ready to paste into the report.
     md = REPO_ROOT / "outputs" / "comparison_dimred.md"
     columns = ["model", "features", "n_input_columns", "accuracy", "precision", "recall", "f1", "roc_auc", "average_precision"]
     header = "| " + " | ".join(columns) + " |"
