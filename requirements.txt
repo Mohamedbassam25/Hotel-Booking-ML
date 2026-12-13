@@ -5,3 +5,4 @@ matplotlib==3.10.9
 scipy==1.15.3
 PyYAML==6.0.2
 streamlit==1.42.2
+pytest==8.4.2
