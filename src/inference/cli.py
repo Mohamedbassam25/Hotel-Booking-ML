@@ -275,7 +275,9 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate = subparsers.add_parser("evaluate", help="print the comparison tables")
     evaluate.add_argument("--task", default="all", choices=["all", "regression", "classification", "clustering"])
     evaluate.set_defaults(func=command_evaluate)
-
+    compare = subparsers.add_parser("compare", help="rebuild and print the baseline versus tuned tables")
+    compare.add_argument("--task", default="all", choices=["all", "regression", "classification", "clustering"])
+    compare.set_defaults(func=command_compare)
     cluster = subparsers.add_parser("cluster", help="show the deployed segmentation")
     cluster.add_argument("--refresh", action="store_true", help="re-run the clustering scripts first")
     cluster.add_argument("--predict", action="store_true", help="score one booking into a segment")
