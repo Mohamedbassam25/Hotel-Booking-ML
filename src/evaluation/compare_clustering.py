@@ -1,12 +1,19 @@
 """Build the baseline-versus-tuned clustering report from saved results."""
 
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
 
 
-OUTPUTS = Path(__file__).resolve().parents[2] / "outputs"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from src.evaluation.compare_supervised import write_markdown
+
+OUTPUTS = REPO_ROOT / "outputs"
 METRICS = ["silhouette", "davies_bouldin", "min_share_pct"]
 REPORT_MODELS = {
     "KMeans": ("KMeans", "outputs/clustering_kmeans_search.csv"),
@@ -33,9 +40,14 @@ def compare():
 
 
 def main():
-    path = OUTPUTS / "comparison_clustering.csv"
-    compare().to_csv(path, index=False)
-    print("saved:", path)
+    report = compare()
+    csv_path = OUTPUTS / "comparison_clustering.csv"
+    markdown_path = csv_path.with_suffix(".md")
+
+    report.to_csv(csv_path, index=False)
+    write_markdown(report.astype(object).where(report.notna(), ""), markdown_path)
+    print("saved:", csv_path)
+    print("saved:", markdown_path)
 
 
 if __name__ == "__main__":
