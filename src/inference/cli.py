@@ -51,8 +51,8 @@ COMPARISON_TABLES = {
     "clustering": ["clustering_kmeans_search.csv", "clustering_hierarchical_search.csv",
                    "clustering_gmm_search.csv", "results_clustering.csv",
                    "comparison_clustering.csv", "clusters_profile.csv"],
-    "regression": ["results_regression.csv"],
-    "classification": ["results_classification.csv"],
+    "regression": ["results_regression.csv", "comparison_regression.csv"],
+    "classification": ["results_classification.csv", "comparison_classification.csv"],
 }
 
 
@@ -130,7 +130,21 @@ def command_evaluate(args) -> int:
         print("\nmissing tables: " + ", ".join(missing))
     return 0
 
-
+def command_compare(args) -> int:
+    tasks = ["regression", "classification", "clustering"] if args.task == "all" else [args.task]
+    if "clustering" in tasks:
+        code = run_scripts(["src/clustering/compare.py"])
+        if code:
+            return code
+    if any(task in ("regression", "classification") for task in tasks):
+        code = run_scripts(["src/evaluation/compare_supervised.py"])
+        if code:
+            return code
+    for task in tasks:
+        path = OUTPUTS / f"comparison_{task}.csv"
+        print(f"\n=== outputs/{path.name} ===")
+        print(pd.read_csv(path).to_string(index=False) if path.exists() else "not in the repository yet")
+    return 0
 def command_cluster(args) -> int:
     if args.refresh:
         code = run_scripts(["src/clustering/compare.py", "src/clustering/clusters_profile.py",
