@@ -1,4 +1,4 @@
-﻿# Hotel-Booking-ML
+# Hotel-Booking-ML
 
 
 Binary classification of hotel booking cancellations (IsCanceled) and ADR regression
@@ -7,7 +7,7 @@ on the H2 hotel booking dataset.
 ## Repository
 https://github.com/Mohamedbassam25/Hotel-Booking-ML
 
-Submitted commit: f1e4182
+Submitted commit: cf500c2
 
 ## Dataset
 `data/H2.csv` - 79,330 rows x 31 columns.
