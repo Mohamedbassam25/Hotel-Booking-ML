@@ -118,8 +118,20 @@ Selected model: **RandomForestRegressor, tuned** (`n_estimators` 100, `max_depth
 
 - Criterion: lowest tuned MAE on the chronological cross-validation, as set in `config.yaml` (`selection.metric: mae`, `direction: minimize`).
 - It also has the lowest RMSE and the highest R2, so the choice does not depend on which metric is used.
-- `src/regression/train.py` fits this pipeline on all 40,852 training rows and saves it as `artifacts/regression.joblib` (scikit-learn Pipeline: shared preprocessor + model). The artifact is not in Git (`*.joblib` is ignored); it is rebuilt with one command.
-- The final test-set result will be added here after the team's final evaluation script runs once on the test set.
+- `src/regression/train.py` fits this pipeline on all 40,852 training rows and saves it as `artifacts/regression.joblib` (scikit-learn Pipeline: shared preprocessor + model). The team commits the fitted artifacts so the app runs from a fresh clone; `python src/regression/train.py` rebuilds it.
+
+### Final test result
+
+The selected model was scored once on the locked test split (10,214 rows) by the team's `src/evaluation/final_test.py`; the result is in `outputs/final_test_results.csv`.
+
+| Model | Test rows | MAE | RMSE | R2 |
+|---|---|---|---|---|
+| RandomForestRegressor (tuned) | 10,214 | 10.62 | 22.12 | 0.690 |
+
+- The test scores are much better than the chronological cross-validation (MAE 18.62, R2 0.390). The test split is random, so test bookings come from the same months as the training bookings, while chronological validation always predicts later months. Scoring the same model with shuffled 5-fold cross-validation on the training set gives MAE 10.69, which matches the test MAE, so the gap comes from the split type, not from leakage.
+- The test RMSE (22.12) is lower than the shuffled cross-validation RMSE (32.12) because the most extreme prices, up to 5,400, fall in the training split.
+- For future bookings, the chronological MAE of 18.62 is the more realistic estimate; the test MAE of 10.62 measures accuracy on bookings from the same period as the training data.
+- The committed artifact was fitted on the training features without the outlier caps (`outlier_policy` uncapped in the results file); fitting on the capped features instead gives practically the same test scores (MAE 10.64, R2 0.691).
 
 ## 11. Figures
 
@@ -132,7 +144,7 @@ Both figures use the selected model's chronological validation predictions, trai
 
 - Fixed: inside cross-validation, a model is never trained on bookings made after the ones it is scored on. A repeat guest can still appear in both parts, but only the realistic way round: their earlier bookings (and `IsRepeatedGuest`, `PreviousCancellations`) help predict their later ones, never the reverse.
 - Unchanged and still in place: `ADR` is only the target; `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` stay out; the preprocessor is fitted inside each fold; the tuning search uses training rows only, so the test set plays no part in choosing settings or the model.
-- Remaining limitations: the outlier caps from `outliers.py` are still computed on the whole training split before cross-validation (very small effect, `ADR` is never capped); the train/test split itself is still random, so the final test score may be slightly optimistic for future bookings.
+- Remaining limitations: the outlier caps from `outliers.py` are still computed on the whole training split before cross-validation (very small effect, `ADR` is never capped); the train/test split itself is still random, so the final test score (MAE 10.62) is optimistic for future bookings; section 10 explains the gap.
 
 ## 13. How to run (Milestone 2)
 
