@@ -4,19 +4,21 @@ Task C on the corrected training set (`data/X_train.csv`, 40,852 rows). Every nu
 below is printed by the scripts in `src/clustering/`; none is estimated by hand.
 Random seed 42 everywhere (KMeans, GMM, the samples, PCA).
 
-Protocol: every metric in the head-to-head comparison and every hyperparameter search
-is computed on one common evaluation sample of 5,000 rows drawn once from the training
-set with seed 42, so all three algorithms and all their configurations are scored on
-identical rows. The final deployable configuration is K-Means with k = 5 fitted on all
-40,852 training rows; it is reported separately and is not part of the head-to-head
-table. Training time is recorded for every configuration.
+Protocol: K-Means is fitted and scored on all 40,852 training rows, as the brief asks,
+so its silhouette, Davies-Bouldin index and cluster shares all come from the full training
+set. Agglomerative clustering and GMM are fitted and scored on one common evaluation sample
+of 5,000 rows drawn once from the training set with seed 42, the documented
+representative-subset strategy the brief allows, so those two are compared on identical
+rows. The final deployable configuration is K-Means with k = 5 fitted on all 40,852
+training rows. Training time is recorded for every configuration.
 
-Model selection. The comparison table scores each algorithm at its best silhouette on the same
-5,000 rows, but it does not decide what we deploy. For K-Means, silhouette is best at k = 2
-(0.2614) and then stays close for every k up to 10, so it does not tell us which k to keep. The
+Model selection. The comparison table scores each algorithm at its best silhouette, K-Means on
+all 40,852 training rows and the other two on the shared sample, but it does not decide what we
+deploy. For K-Means, silhouette is best at k = 2
+(0.2588) and then stays close for every k up to 10, so it does not tell us which k to keep. The
 number of clusters comes from the inertia drop instead: 19.3% going from k = 2 to k = 3, 11.7% to
 k = 4, 10.7% to k = 5, 9.7% to k = 6, and k = 7 and above break the 1% rule. The deployed model is
-K-Means with k = 5 fitted on all 40,852 rows, and its smallest cluster is still 7.42% of the data.
+K-Means with k = 5 fitted on all 40,852 rows, and its smallest cluster is still 7.35% of the data.
 Ward with k = 2 has the best silhouette in the table, but two clusters just split the data in half
 and there is nothing to describe, so it is reported and not used.
 
@@ -133,8 +135,8 @@ IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be bui
 
 `outputs/results_clustering.csv` records the tuned K-Means row at its best silhouette, which is
 k = 2, while the deployed segmenter is K-Means with k = 5. That is not a contradiction: the
-results table scores each configuration on the common sample under the silhouette rule, and the
-deployment decision comes from the inertia drop described at the top of these notes. The
+results table scores each configuration on its own evaluation rows under the silhouette rule, and
+the deployment decision comes from the inertia drop described at the top of these notes. The
 deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.json`.
 
 ### 5.1 The scripts and what they write
@@ -164,21 +166,21 @@ classification. It fits nothing.
 `outputs/results_clustering.csv`, adds the three delta columns and writes the wide table quoted
 below, so the two scripts never write the same path.
 
-### 5.2 Baseline versus tuned, all three algorithms on the same 5,000 rows
+### 5.2 Baseline versus tuned, all three algorithms
 
-Every row is scored on the one common evaluation sample of 5,000 rows (seed 42), so the six
-numbers are directly comparable. K-Means is also scored on all 40,852 training rows, as the
-brief asks wherever it is practical: `outputs/clustering_kmeans_full_eval.csv` gives k = 5 at
-silhouette 0.2329, Davies-Bouldin 1.3741 and a smallest cluster of 7.35%, and k = 2 at 0.2588,
-1.5337 and 23.59%. The ranking is the same as on the sample, and the deployed k = 5 fit quoted
-in 5.4 is that full-data number. Baseline is k = 5 for all three algorithms, the configuration
+The K-Means rows are scored on all 40,852 training rows, as the brief asks. The Agglomerative and
+GMM rows are scored on the one common evaluation sample of 5,000 rows (seed 42), the documented
+representative-subset strategy, so those two are compared on identical rows.
+`outputs/clustering_kmeans_full_eval.csv` repeats the two K-Means configurations on the full set:
+k = 5 at silhouette 0.2329, Davies-Bouldin 1.3741 and a smallest cluster of 7.35%, and k = 2 at
+0.2588, 1.5337 and 23.59%. The deployed k = 5 fit quoted in 5.4 is that full-data number. Baseline is k = 5 for all three algorithms, the configuration
 each script started from. Tuned is the highest silhouette among the configurations that pass
 the 1% eligibility rule.
 
 | Algorithm | Version | Configuration | k | Silhouette | Davies-Bouldin | Smallest cluster % | Eligible |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| K-Means | baseline | k = 5 | 5 | 0.2290 | 1.3821 | 7.42 | yes |
-| K-Means | tuned | k = 2 | 2 | **0.2614** | 1.5046 | 23.56 | yes |
+| K-Means | baseline | k = 5 | 5 | 0.2329 | 1.3741 | 7.35 | yes |
+| K-Means | tuned | k = 2 | 2 | **0.2588** | 1.5337 | 23.59 | yes |
 | Agglomerative | baseline | ward, k = 5 | 5 | 0.1825 | 1.4426 | 5.46 | yes |
 | Agglomerative | tuned | ward, k = 2 | 2 | **0.2702** | 1.3992 | 17.48 | yes |
 | GMM | baseline | full covariance, 5 components | 5 | 0.1222 | 1.7914 | 0.50 | **no** |
@@ -186,7 +188,7 @@ the 1% eligibility rule.
 
 What the table says:
 
-- **Every algorithm improves on its own baseline.** K-Means 0.2290 to 0.2614, ward 0.1825 to
+- **Every algorithm improves on its own baseline.** K-Means 0.2329 to 0.2588, ward 0.1825 to
   0.2702, GMM 0.1222 to 0.2611. The GMM baseline is the one row that does not clear the 1%
   rule: its fifth component holds 0.50% of the sample, so that row is a reference point and
   never a candidate.
@@ -197,7 +199,7 @@ What the table says:
   A score that high on this data means the algorithm isolated an outlier, not that it found
   segments.
 - **The three algorithms land close together on this feature space.** GMM at 0.2611 is level
-  with K-Means at 0.2614 and below ward at 0.2702, so no algorithm separates the data clearly
+  with K-Means at 0.2588 and below ward at 0.2702, so no algorithm separates the data clearly
   better than the others; the gap between them is smaller than the gap each one closes against
   its own baseline. GMM reaches that score with three components and spherical covariance, the
   simplest shape in its search space.

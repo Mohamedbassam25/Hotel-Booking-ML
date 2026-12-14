@@ -11,6 +11,8 @@ from src.evaluation.record import log_result
 
 OUTPUTS = REPO_ROOT / "outputs"
 CV_LABEL = "5,000-row common evaluation sample, seed 42"
+CV_LABEL_FULL = "all 40,852 training rows, seed 42"
+CV_BY_MODEL = {"KMeans": CV_LABEL_FULL}
 BASELINE_K = 5
 SEARCH_TABLES = {
     "KMeans": "outputs/clustering_kmeans_search.csv",
@@ -78,7 +80,7 @@ def main():
                 task="clustering",
                 model=model,
                 stage=stage,
-                cv=CV_LABEL,
+                cv=CV_BY_MODEL.get(model, CV_LABEL),
                 metrics={
                     "silhouette": float(row["silhouette"]),
                     "davies_bouldin": float(row["davies_bouldin"]),

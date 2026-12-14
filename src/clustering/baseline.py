@@ -80,27 +80,22 @@ def internal_metrics(matrix, labels):
     )
 
 
-def kmeans_elbow(X, sample=None, k_values=None):
+def kmeans_elbow(X, sample_index=None, k_values=None):
     k_values = K_VALUES if k_values is None else k_values
-    sample = load_eval_sample(X) if sample is None else sample
     rows = []
     for k in k_values:
-        full_pipe = kmeans_pipeline(X, k)
-        full_start = time.perf_counter()
-        full_pipe.fit(X)
-        full_seconds = round(time.perf_counter() - full_start, 2)
-        sample_pipe = kmeans_pipeline(sample, k)
-        labels, fit_seconds = timed_fit(sample_pipe, sample)
-        matrix = sample_pipe.named_steps["pre"].transform(sample)
+        pipe = kmeans_pipeline(X, k)
+        labels, fit_seconds = timed_fit(pipe, X)
+        matrix = pipe.named_steps["pre"].transform(X)
         silhouette, dbi = internal_metrics(matrix, labels)
         rows.append({
             "k": k,
-            "inertia": float(full_pipe.named_steps["model"].inertia_),
+            "inertia": float(pipe.named_steps["model"].inertia_),
             "silhouette": silhouette,
             "davies_bouldin": dbi,
             "min_share_pct": min_share_pct(labels),
             "fit_seconds": fit_seconds,
-            "full_fit_seconds": full_seconds,
+            "full_fit_seconds": fit_seconds,
         })
     table = pd.DataFrame(rows)
     table["inertia_drop_pct"] = (-table["inertia"].pct_change() * 100).round(1)
@@ -207,18 +202,17 @@ def print_cluster_summary(X, labels, title):
 def main():
     X = load_selected()
     cap, raw_max = adr_cap()
-    sample = load_eval_sample(X)
     print("rows:", len(X), "| columns:", SELECTED_COLS)
     print("ADR capped at the training 99th percentile:", cap, "| raw max was", raw_max)
-    print("common evaluation sample for every metric and every algorithm:", len(sample), "rows, seed", EVAL_SEED)
+    print("K-Means is fitted and scored on all", len(X), "training rows")
     print()
-    table = kmeans_elbow(X, sample)
+    table = kmeans_elbow(X)
     print(table.to_string(index=False))
     print()
     Path(SEARCH_TABLE).parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(SEARCH_TABLE, index=False)
     print("saved:", SEARCH_TABLE)
-    print("search fit time total:", round(float(table["fit_seconds"].sum()), 2), "s on the evaluation sample |", round(float(table["full_fit_seconds"].sum()), 2), "s for the inertia curve on all rows")
+    print("search fit time total:", round(float(table["fit_seconds"].sum()), 2), "s, one fit on all", len(X), "training rows per k")
     print()
     path = plot_elbow(table, n_rows=len(X))
     print("saved:", path)
