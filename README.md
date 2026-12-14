@@ -64,11 +64,12 @@ Run after the pipeline above, from the repository root.
 1. `python src/clustering/baseline.py` - K-Means search on the 5,000-row evaluation sample, writes `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png`
 2. `python src/clustering/hierarchical.py` - ward search on the same sample, writes `outputs/clustering_hierarchical_search.csv` and `outputs/figures/clusters_dendrogram.png`
 3. `python src/clustering/gmm.py` - GMM search on the same sample, writes `outputs/clustering_gmm_search.csv`
-4. `python src/evaluation/compare_clustering.py` - reads the three search tables, writes `outputs/results_clustering.csv` and `outputs/comparison_clustering.csv`, the table the report quotes.
-5. `python src/clustering/clusters_profile.py` - writes `outputs/clusters_profile.csv`
-6. `python src/clustering/pca_clusters.py` - writes `outputs/figures/clusters_pca.png`
+4. `python src/clustering/compare.py` - reads the three search tables and records the six baseline and tuned rows in `outputs/results_clustering.csv`
+5. `python src/evaluation/compare_clustering.py` - reads those six rows, adds the delta columns and writes `outputs/comparison_clustering.csv` and `comparison_clustering.md`, the table the report quotes
+6. `python src/clustering/clusters_profile.py` - writes `outputs/clusters_profile.csv`
+7. `python src/clustering/pca_clusters.py` - writes `outputs/figures/clusters_pca.png`
 
-Steps 1-3 fit the models and their results are already committed. Steps 4-6 build the comparison
+Steps 1-3 fit the models and their results are already committed. Steps 4-7 build the comparison
 pack and only read what is in the repository plus the split files. Re-running step 1 overwrites
 the committed `clustering_kmeans_search.csv` and `clusters_elbow.png`, so run it only when you
 mean to replace them; the fit is seeded (42), but a different scikit-learn version can move the

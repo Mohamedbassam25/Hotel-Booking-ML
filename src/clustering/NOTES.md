@@ -142,7 +142,7 @@ deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.j
 | Command (run from the repository root) | Writes |
 | --- | --- |
 | `python src/clustering/baseline.py` | `outputs/clustering_kmeans_search.csv`, `outputs/clustering_kmeans_full_eval.csv` and `outputs/figures/clusters_elbow.png` |
-| `python src/clustering/record_results.py` | `outputs/results_clustering.csv`, the six rows in the shared results schema |
+| `python src/clustering/compare.py` | `outputs/results_clustering.csv`, the six rows in the shared results schema |
 | `python src/evaluation/compare_clustering.py` | `outputs/comparison_clustering.csv` and `outputs/comparison_clustering.md` with the delta columns |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
 | `python src/clustering/pca_clusters.py` | `outputs/figures/clusters_pca.png` |
@@ -153,20 +153,14 @@ Every number in this section comes from that order, so `LeadTime` is capped at t
 99th percentile (336 days, raw maximum 629) exactly as `src/preprocessing/outliers.py` leaves
 it, and `ADR` is clipped at 238.07 inside `load_selected`.
 
-`src/evaluation/compare_clustering.py` is the only script that writes
-`outputs/comparison_clustering.csv`. It reads the six rows from `outputs/results_clustering.csv`,
-adds `silhouette_delta`, `davies_bouldin_delta` and `min_share_pct_delta`, and writes the table
-quoted below. The older `src/clustering/compare.py` was removed: it wrote the same rows to the
-same path without the deltas, so whichever ran last silently decided the contents.
-
-`src/clustering/record_results.py` writes the six rows. It reads the three search tables from
-sections 3 and 4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
+`src/clustering/compare.py` writes the six rows. It reads the three search tables from sections 3
+and 4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
 `clustering_gmm_search.csv`) and records one baseline row and one tuned row per algorithm through
 `src/evaluation/record.py`, so every number in the table below is a row one of those scripts
 printed and clustering sits in the same `results_<task>.csv` schema as regression and
 classification. It fits nothing.
 
-`compare_clustering.py` fits nothing either. It reads those six rows back from
+`src/evaluation/compare_clustering.py` fits nothing either. It reads those six rows back from
 `outputs/results_clustering.csv`, adds the three delta columns and writes the wide table quoted
 below, so the two scripts never write the same path.
 

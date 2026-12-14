@@ -90,7 +90,6 @@ def main():
                 fit_seconds=float(row["fit_seconds"]),
             )
         print(f"{model}: baseline and tuned rows recorded")
-
     print("saved: outputs/results_clustering.csv")
 
 
