@@ -61,7 +61,7 @@ probabilities for `IsCanceled = 1`. Keep the test set held out.
 
 Run after the pipeline above, from the repository root.
 
-1. `python src/clustering/baseline.py` - K-Means search on all 40,852 training rows, writes `outputs/clustering_kmeans_search.csv`, `outputs/clustering_kmeans_full_eval.csv` and `outputs/figures/clusters_elbow.png`
+1. `python src/clustering/baseline.py` - K-Means search on all 40,852 training rows, writes `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png`
 2. `python src/clustering/hierarchical.py` - ward search on the same sample, writes `outputs/clustering_hierarchical_search.csv` and `outputs/figures/clusters_dendrogram.png`
 3. `python src/clustering/gmm.py` - GMM search on the same sample, writes `outputs/clustering_gmm_search.csv`
 4. `python src/clustering/compare.py` - reads the three search tables and records the six baseline and tuned rows in `outputs/results_clustering.csv`

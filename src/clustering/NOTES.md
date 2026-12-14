@@ -145,7 +145,7 @@ deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.j
 
 | Command (run from the repository root) | Writes |
 | --- | --- |
-| `python src/clustering/baseline.py` | `outputs/clustering_kmeans_search.csv`, `outputs/clustering_kmeans_full_eval.csv` and `outputs/figures/clusters_elbow.png` |
+| `python src/clustering/baseline.py` | `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png` |
 | `python src/clustering/compare.py` | `outputs/results_clustering.csv`, the six rows in the shared results schema |
 | `python src/evaluation/compare_clustering.py` | `outputs/comparison_clustering.csv` and `outputs/comparison_clustering.md` with the delta columns |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
@@ -170,12 +170,11 @@ below, so the two scripts never write the same path.
 
 ### 5.2 Baseline versus tuned, all three algorithms
 
-The K-Means rows are scored on all 40,852 training rows, as the brief asks. The Agglomerative and
-GMM rows are scored on the one common evaluation sample of 5,000 rows (seed 42), the documented
-representative-subset strategy, so those two are compared on identical rows.
-`outputs/clustering_kmeans_full_eval.csv` repeats the two K-Means configurations on the full set:
-k = 5 at silhouette 0.2329, Davies-Bouldin 1.3741 and a smallest cluster of 7.35%, and k = 2 at
-0.2588, 1.5337 and 23.59%. The deployed k = 5 fit quoted in 5.4 is that full-data number. Baseline is k = 5 for all three algorithms, the configuration
+The K-Means rows are scored on all 40,852 training rows, as the brief asks: k = 5 at silhouette
+0.2329, Davies-Bouldin 1.3741 and a smallest cluster of 7.35%, and k = 2 at 0.2588, 1.5337 and
+23.59%. The Agglomerative and GMM rows are scored on the one common evaluation sample of 5,000
+rows (seed 42), the documented representative-subset strategy, so those two are compared on
+identical rows. The deployed k = 5 fit quoted in 5.4 is that full-data number. Baseline is k = 5 for all three algorithms, the configuration
 each script started from. Tuned is the highest silhouette among the configurations that pass
 the 1% eligibility rule.
 
