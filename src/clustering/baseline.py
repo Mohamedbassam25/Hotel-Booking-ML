@@ -90,7 +90,7 @@ def internal_metrics(matrix, labels):
     )
 
 
-def kmeans_elbow(X, sample_index=None, k_values=None):
+def kmeans_elbow(X, k_values=None):
     k_values = K_VALUES if k_values is None else k_values
     rows = []
     for k in k_values:
@@ -146,7 +146,7 @@ def plot_elbow(table, path=ELBOW_FIGURE, chosen_k=FINAL_K, n_rows=None):
     axes[0].set_xticks(list(table["k"]))
     axes[0].legend()
     axes[1].plot(table["k"], table["silhouette"], marker="o", color="tab:green")
-    axes[1].set_title("silhouette vs k (5,000-row evaluation sample)")
+    axes[1].set_title("silhouette vs k (all training rows)")
     axes[1].set_xlabel("k (number of clusters)")
     axes[1].set_ylabel("silhouette score")
     axes[1].set_xticks(list(table["k"]))
@@ -229,7 +229,7 @@ def main():
     print("saved:", path)
     print()
     best = best_eligible(table)
-    print("tuned k by silhouette with every cluster at least", MIN_CLUSTER_SHARE, "% of the sample:", int(best["k"]))
+    print("tuned k by silhouette with every cluster at least", MIN_CLUSTER_SHARE, "% of the rows:", int(best["k"]))
     print()
     print("the same two configurations scored on every training row:")
     full = pd.DataFrame([full_data_metrics(X, FINAL_K), full_data_metrics(X, int(best["k"]))])
