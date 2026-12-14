@@ -143,7 +143,7 @@ Both figures use the selected model's chronological validation predictions, trai
 
 - Fixed: inside cross-validation, a model is never trained on bookings made after the ones it is scored on. A repeat guest can still appear in both parts, but only the realistic way round: their earlier bookings (and `IsRepeatedGuest`, `PreviousCancellations`) help predict their later ones, never the reverse.
 - Unchanged and still in place: `ADR` is only the target; `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` stay out; the preprocessor is fitted inside each fold; the tuning search uses training rows only, so the test set plays no part in choosing settings or the model.
-- Remaining limitations: the outlier caps from `outliers.py` are still computed on the whole training split before cross-validation (very small effect, `ADR` is never capped); the train/test split itself is still random, so the final test score (MAE 10.62) is optimistic for future bookings; section 10 explains the gap.
+- Remaining limitations, both from shared team steps used by every task: the team's shared `outliers.py` step computes the outlier caps on the whole training split before cross-validation (very small effect, `ADR` is never capped); the team's shared random train/test split in `split.py` means the final test score (MAE 10.62) is optimistic for future bookings; section 10 explains the gap.
 
 ## 13. How to run (Milestone 2)
 
