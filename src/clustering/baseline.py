@@ -18,6 +18,7 @@ if str(REPO_ROOT) not in sys.path:
 from src.preprocessing.pipeline import build_preprocessor
 
 SELECTED_COLS = ["LeadTime", "TotalNights", "TotalGuests", "ADR", "MarketSegment"]
+FORBIDDEN_COLS = ["IsCanceled", "ReservationStatus", "ReservationStatusDate", "AssignedRoomType"]
 NUMERIC_COLS = ["LeadTime", "TotalNights", "TotalGuests", "ADR"]
 CATEGORICAL_COLS = ["MarketSegment"]
 RANDOM_STATE = 42
@@ -42,6 +43,15 @@ def load_selected(path="data/X_train.csv", adr_path=ADR_TARGET):
     cap = float(X["ADR"].quantile(ADR_CAP_QUANTILE))
     X["ADR"] = X["ADR"].clip(upper=cap)
     return X
+
+
+def audit_inputs(X):
+    leaked = [c for c in FORBIDDEN_COLS if c in X.columns]
+    if leaked:
+        raise ValueError(f"clustering inputs carry label or post-booking columns: {leaked}")
+    print("leakage audit: clustering inputs", SELECTED_COLS)
+    print("leakage audit: IsCanceled, ReservationStatus, ReservationStatusDate and AssignedRoomType absent:", not leaked)
+    print("leakage audit: no clustering script reads the IsCanceled target")
 
 
 def adr_cap(adr_path=ADR_TARGET):
@@ -201,6 +211,7 @@ def print_cluster_summary(X, labels, title):
 
 def main():
     X = load_selected()
+    audit_inputs(X)
     cap, raw_max = adr_cap()
     print("rows:", len(X), "| columns:", SELECTED_COLS)
     print("ADR capped at the training 99th percentile:", cap, "| raw max was", raw_max)

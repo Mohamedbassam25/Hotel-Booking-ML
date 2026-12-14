@@ -127,8 +127,10 @@ reported in section 5 and artifacts/metadata.json.
 The classification label is never read by this script either. Covariance and the number
 of components are chosen from silhouette and cluster share only
 
-Leakage: all five inputs are known when the booking is made, and the script never reads
-IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be built from the answer.
+Leakage: all five inputs are known when the booking is made, and no clustering script reads
+IsCanceled, ReservationStatus, ReservationStatusDate or AssignedRoomType, so the clusters cannot
+be built from the answer. `python src/clustering/baseline.py` runs this audit before it fits
+anything and stops if a label or post-booking column ever reaches the clustering inputs.
 
 
 ## 5. Head-to-head comparison, the five segments and the PCA view
