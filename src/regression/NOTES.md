@@ -131,7 +131,6 @@ The selected model was scored once on the locked test split (10,214 rows) by the
 - The test scores are much better than the chronological cross-validation (MAE 18.62, R2 0.390). The test split is random, so test bookings come from the same months as the training bookings, while chronological validation always predicts later months. Scoring the same model with shuffled 5-fold cross-validation on the training set gives MAE 10.69, which matches the test MAE, so the gap comes from the split type, not from leakage.
 - The test RMSE (22.12) is lower than the shuffled cross-validation RMSE (32.12) because the most extreme prices, up to 5,400, fall in the training split.
 - For future bookings, the chronological MAE of 18.62 is the more realistic estimate; the test MAE of 10.62 measures accuracy on bookings from the same period as the training data.
-- The committed artifact was fitted on the training features without the outlier caps (`outlier_policy` uncapped in the results file); fitting on the capped features instead gives practically the same test scores (MAE 10.64, R2 0.691).
 
 ## 11. Figures
 
