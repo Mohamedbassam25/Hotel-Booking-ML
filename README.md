@@ -7,8 +7,7 @@ on the H2 hotel booking dataset.
 ## Repository
 https://github.com/Mohamedbassam25/Hotel-Booking-ML
 
-Submitted commit: replace this line with the short SHA of the commit you submit
-(`git rev-parse --short HEAD` after the final push).
+Submitted commit: f1e4182
 
 ## Dataset
 `data/H2.csv` - 79,330 rows x 31 columns.
