@@ -1,0 +1,99 @@
+{
+  "fitted_at": "2026-12-14T08:20:37+0200",
+  "training_rows": 40852,
+  "input_columns": [
+    "LeadTime",
+    "ArrivalDateYear",
+    "ArrivalDateWeekNumber",
+    "ArrivalDateDayOfMonth",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Babies",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "ReservedRoomType",
+    "CustomerType",
+    "RequiredCarParkingSpaces",
+    "TotalOfSpecialRequests",
+    "ArrivalMonth",
+    "TotalNights",
+    "TotalGuests",
+    "IsFamily",
+    "HasAgent",
+    "CountryGroup"
+  ],
+  "dropped_as_post_booking": [
+    "DaysInWaitingList"
+  ],
+  "cancel_threshold": 0.5,
+  "adr_clip": 238.07,
+  "artifact_paths": {
+    "regression": "artifacts\\regression.joblib",
+    "classification": "artifacts\\classification.joblib",
+    "clustering": "artifacts\\kmeans.joblib"
+  },
+  "models": {
+    "adr": {
+      "artifact": "artifacts\\regression.joblib",
+      "description": "src/regression/train.py, the tuned model selected in outputs/results_regression.csv",
+      "selected_model": "RandomForestRegressor",
+      "cv": "chronological 5-fold (booking date)",
+      "scores": {
+        "mae": 18.621470123740945,
+        "rmse": 37.421113140348936,
+        "r2": 0.3903671607661243
+      }
+    },
+    "cancel": {
+      "artifact": "artifacts\\classification.joblib",
+      "description": "src/classification/train.py, the tuned model selected in outputs/results_classification.csv",
+      "selected_model": "RandomForestClassifier",
+      "cv": "chronological 5-fold (booking date)",
+      "scores": {
+        "accuracy": 0.7315443195358234,
+        "precision": 0.5525244590444904,
+        "recall": 0.6537389100126743,
+        "f1": 0.5988853626441675,
+        "roc_auc": 0.7844806671085689,
+        "average_precision": 0.6143934916175265,
+        "confusion_matrix": {
+          "tn": 20505,
+          "fp": 6266,
+          "fn": 4098,
+          "tp": 7737
+        }
+      }
+    },
+    "segmenter": {
+      "artifact": "artifacts\\kmeans.joblib",
+      "description": "KMeans k = 5 on the five booking-time clustering inputs, ADR clipped at the training 99th percentile",
+      "training_rows": 40852,
+      "cluster_sizes": [
+        6038,
+        3011,
+        6900,
+        6275,
+        18628
+      ],
+      "cluster_shares_pct": {
+        "0": 14.78,
+        "1": 7.37,
+        "2": 16.89,
+        "3": 15.36,
+        "4": 45.6
+      }
+    }
+  },
+  "library_versions": {
+    "scikit-learn": "1.7.2",
+    "pandas": "2.3.3",
+    "numpy": "2.2.6"
+  },
+  "elapsed_seconds": 30.3
+}

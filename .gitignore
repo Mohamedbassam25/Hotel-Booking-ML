@@ -1,6 +1,5 @@
 ﻿.venv/
 __pycache__/
-*.joblib
 *.pkl
 data/H2_clean.csv
 data/H2_features.csv
@@ -11,3 +10,5 @@ data/y_test.csv
 data/y_adr_train.csv
 data/y_adr_test.csv
 artifacts/*.json
+!artifacts/metadata.json
+!artifacts/defaults.json
