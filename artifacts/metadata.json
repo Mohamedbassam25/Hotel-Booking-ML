@@ -1,5 +1,5 @@
 {
-  "fitted_at": "2026-12-14T08:20:37+0200",
+  "fitted_at": "2026-12-15T01:10:06+0200",
   "training_rows": 40852,
   "input_columns": [
     "LeadTime",
@@ -75,18 +75,18 @@
       "description": "KMeans k = 5 on the five booking-time clustering inputs, ADR clipped at the training 99th percentile",
       "training_rows": 40852,
       "cluster_sizes": [
-        6038,
-        3011,
-        6900,
-        6275,
-        18628
+        7325,
+        5965,
+        18309,
+        3002,
+        6251
       ],
       "cluster_shares_pct": {
-        "0": 14.78,
-        "1": 7.37,
-        "2": 16.89,
-        "3": 15.36,
-        "4": 45.6
+        "0": 17.93,
+        "1": 14.6,
+        "2": 44.82,
+        "3": 7.35,
+        "4": 15.3
       }
     }
   },
@@ -95,5 +95,5 @@
     "pandas": "2.3.3",
     "numpy": "2.2.6"
   },
-  "elapsed_seconds": 30.3
+  "elapsed_seconds": 27.2
 }
