@@ -96,29 +96,31 @@ TotalGuests = Adults + Children + Babies
 
 GMM runs on the same 5,000-row evaluation sample (seed 42), fitted with n_init = 3.
 
-Search space: covariance in {full, diag} x components in 2..10, 18 configurations.
-Criterion: the highest silhouette among the configurations whose smallest cluster holds
-at least 1% of the sample, the same label-free rule used for K-Means and hierarchical.
-Davies-Bouldin is reported next to it, and BIC is reported as a second view of the
-GMM fit; BIC is not the selection rule.
+Search space: covariance in {full, diag, tied, spherical} x components in 2..10, 36
+configurations. Criterion: the highest silhouette among the configurations whose smallest
+cluster holds at least 1% of the sample, the same label-free rule used for K-Means and
+hierarchical. Davies-Bouldin is reported next to it, and BIC is reported as a second view
+of the GMM fit; BIC is not the selection rule.
 
-Table: outputs/clustering_gmm_search.csv, 18 rows, columns covariance, components,
-silhouette, davies_bouldin, bic, min_share_pct, eligible, fit_seconds. 11 of the 18 are
-ineligible.
+Table: outputs/clustering_gmm_search.csv, 36 rows, columns covariance, components,
+silhouette, davies_bouldin, bic, min_share_pct, eligible, fit_seconds. 19 of the 36 are
+eligible.
 
-Baseline configuration: full covariance, 5 components, silhouette 0.1222,
-Davies-Bouldin 1.7914, smallest cluster 0.50% of the sample. It fails the 1% rule, so it
-is kept as a reference row only and is not a candidate for the final model.
+Baseline configuration: full covariance, 5 components, silhouette 0.1236,
+Davies-Bouldin 1.9291, smallest cluster 4.84% of the sample. It passes the 1% rule and is
+the baseline row the tuned configuration is compared against in
+outputs/results_clustering.csv.
 
-After the search: full covariance, 2 components, silhouette 0.1444, Davies-Bouldin
-2.0701, cluster sizes 4,572 and 428 on the sample, smallest share 8.56%.
+After the search: spherical covariance, 3 components, silhouette 0.2615,
+Davies-Bouldin 1.5426, smallest cluster 18.00% of the sample.
 
-The lowest BIC belongs to diag with 8 components (-379,165.4), which is not the
+The lowest BIC belongs to diag with 10 components (-393,503.3), which is not the
 silhouette choice. BIC keeps improving as components are added, so it is reported and
 not used to select.
 
-Refit of the selected configuration on all 40,852 training rows: silhouette 0.1472,
-Davies-Bouldin 2.2192, cluster sizes 37,302 and 3,550, smallest cluster share 8.69%.
+The GMM search is a comparison, not the production model: the deployed segmenter stays
+K-Means with k = 5, chosen by the inertia drop described at the top of these notes and
+reported in section 5 and artifacts/metadata.json.
 
 The classification label is never read by this script either. Covariance and the number
 of components are chosen from silhouette and cluster share only
@@ -129,11 +131,17 @@ IsCanceled, ReservationStatus or AssignedRoomType, so the clusters cannot be bui
 
 ## 5. Head-to-head comparison, the five segments and the PCA view
 
-### 5.1 The three scripts and what they write
+`outputs/results_clustering.csv` records the tuned K-Means row at its best silhouette, which is
+k = 2, while the deployed segmenter is K-Means with k = 5. That is not a contradiction: the
+results table scores each configuration on the common sample under the silhouette rule, and the
+deployment decision comes from the inertia drop described at the top of these notes. The
+deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.json`.
+
+### 5.1 The scripts and what they write
 
 | Command (run from the repository root) | Writes |
 | --- | --- |
-| `python src/clustering/compare.py` | `outputs/comparison_clustering.csv` and `outputs/results_clustering.csv` |
+| `python src/evaluation/compare_clustering.py` | `outputs/results_clustering.csv` and `outputs/comparison_clustering.csv` with the delta columns |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
 | `python src/clustering/pca_clusters.py` | `outputs/figures/clusters_pca.png` |
 
@@ -143,7 +151,13 @@ Every number in this section comes from that order, so `LeadTime` is capped at t
 99th percentile (336 days, raw maximum 629) exactly as `src/preprocessing/outliers.py` leaves
 it, and `ADR` is clipped at 238.07 inside `load_selected`.
 
-`compare.py` fits nothing for the table. It reads the three search tables from sections 3 and
+`src/evaluation/compare_clustering.py` is the only script that writes
+`outputs/comparison_clustering.csv`. It reads the six rows from `outputs/results_clustering.csv`,
+adds `silhouette_delta`, `davies_bouldin_delta` and `min_share_pct_delta`, and writes the table
+quoted below. The older `src/clustering/compare.py` was removed: it wrote the same rows to the
+same path without the deltas, so whichever ran last silently decided the contents.
+
+`compare_clustering.py` fits nothing for the table. It reads the three search tables from sections 3 and
 4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
 `clustering_gmm_search.csv`) and lays them side by side, so every row in the table below is a
 number one of those scripts printed. It writes the same six rows twice: `outputs/comparison_clustering.csv`
@@ -189,7 +203,7 @@ What the table says:
   these notes: two clusters split the data in half and there is nothing to describe.
 
 The deployed model is K-Means with k = 5 fitted on all 40,852 training rows. Its own fit, as
-`compare.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
+`compare_clustering.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
 training data, inertia 92,826.25, 12 features after preprocessing, fit time 0.26 s. As the
 protocol says, it is reported separately and is not one of the rows above.
 

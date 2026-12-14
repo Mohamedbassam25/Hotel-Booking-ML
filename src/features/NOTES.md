@@ -17,13 +17,17 @@
 
 ## 4. Results (out-of-fold, training set only)
 
-| model | features | accuracy | precision | recall | f1 | roc_auc | average_precision |
-|---|---|---|---|---|---|---|---|
-| LogisticRegression | Original | 0.7512 | 0.6463 | 0.4227 | 0.5111 | 0.7885 | 0.6172 |
-| LogisticRegression | PCA | 0.7466 | 0.6408 | 0.4013 | 0.4935 | 0.7773 | 0.6022 |
-| LogisticRegression | LDA | 0.7491 | 0.6416 | 0.4176 | 0.5059 | 0.7834 | 0.6105 |
-| RandomForest | Original | 0.7993 | 0.7139 | 0.5802 | 0.6402 | 0.8566 | 0.7364 |
-| RandomForest | PCA | 0.7859 | 0.7040 | 0.5245 | 0.6012 | 0.8384 | 0.7069 |
+These are the chronological-fold numbers, regenerated into `outputs/comparison_dimred.csv`
+by `python src/features/dimred_compare.py`. An earlier run used shuffled folds and produced a
+different, optimistic set of scores; those numbers are superseded and are not quoted anywhere.
+
+| model | features | inputs | accuracy | precision | recall | f1 | roc_auc | average_precision |
+|---|---|---|---|---|---|---|---|---|
+| LogisticRegression | Original | 25 | 0.6844 | 0.4892 | 0.6714 | 0.5660 | 0.7507 | 0.5519 |
+| LogisticRegression | PCA | 21 | 0.6837 | 0.4877 | 0.6275 | 0.5488 | 0.7432 | 0.5435 |
+| LogisticRegression | LDA | 1 | 0.6865 | 0.4911 | 0.6197 | 0.5479 | 0.7322 | 0.5421 |
+| RandomForest | Original | 25 | 0.7309 | 0.5518 | 0.6515 | 0.5975 | 0.7841 | 0.6173 |
+| RandomForest | PCA | 21 | 0.7299 | 0.5622 | 0.5370 | 0.5493 | 0.7553 | 0.5703 |
 
 ## 5. Decision
 - **PCA is not used in the final pipeline.** It lowers every metric for both models: the input matrix has 25 raw columns, so the linear model is not suffering from dimensionality, and compressing to 21 components throws away information instead of removing noise.

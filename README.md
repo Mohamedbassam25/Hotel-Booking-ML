@@ -4,6 +4,12 @@
 Binary classification of hotel booking cancellations (IsCanceled) and ADR regression
 on the H2 hotel booking dataset.
 
+## Repository
+https://github.com/Mohamedbassam25/Hotel-Booking-ML
+
+Submitted commit: replace this line with the short SHA of the commit you submit
+(`git rev-parse --short HEAD` after the final push).
+
 ## Dataset
 `data/H2.csv` - 79,330 rows x 31 columns.
 
@@ -59,7 +65,7 @@ Run after the pipeline above, from the repository root.
 1. `python src/clustering/baseline.py` - K-Means search on the 5,000-row evaluation sample, writes `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png`
 2. `python src/clustering/hierarchical.py` - ward search on the same sample, writes `outputs/clustering_hierarchical_search.csv` and `outputs/figures/clusters_dendrogram.png`
 3. `python src/clustering/gmm.py` - GMM search on the same sample, writes `outputs/clustering_gmm_search.csv`
-4. `python src/clustering/compare.py` - reads the three search tables, writes `outputs/comparison_clustering.csv` and `outputs/results_clustering.csv`
+4. `python src/evaluation/compare_clustering.py` - reads the three search tables, writes `outputs/results_clustering.csv` and `outputs/comparison_clustering.csv`, the table the report quotes.
 5. `python src/clustering/clusters_profile.py` - writes `outputs/clusters_profile.csv`
 6. `python src/clustering/pca_clusters.py` - writes `outputs/figures/clusters_pca.png`
 

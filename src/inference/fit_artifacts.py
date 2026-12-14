@@ -5,7 +5,7 @@ of the project expects:
 
     artifacts/regression.joblib      ADR model      (src/regression/train.py when it exists)
     artifacts/classification.joblib  IsCanceled model
-    artifacts/kmeans.joblib          the deployed segmentation, K-Means k = 5
+    artifacts/kmeans.joblib          the deployed segmentation, K-Means k = 5 (written by src/clustering/artifacts.py)
     artifacts/defaults.json          one representative booking, used to prefill the form
     artifacts/metadata.json          what was fitted, on what, and how it scored
 
@@ -35,7 +35,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.clustering.baseline import FINAL_K, RANDOM_STATE, adr_cap, kmeans_pipeline, load_selected
+from src.clustering.artifacts import fit_and_save_segmenter
+from src.clustering.baseline import FINAL_K, RANDOM_STATE, adr_cap, load_selected
 from src.inference.predict import artifact_path, load_config
 from src.preprocessing.pipeline import build_preprocessor
 
@@ -181,13 +182,11 @@ def main(argv=None):
 
     if "clustering" in tasks:
         X_segments = load_selected()
-        segmenter = kmeans_pipeline(X_segments, FINAL_K)
-        labels = segmenter.fit_predict(X_segments)
-        joblib.dump(segmenter, paths["clustering"])
-        sizes = np.bincount(labels, minlength=FINAL_K)
-        shares = {int(k): float(round(100.0 * v / len(labels), 2)) for k, v in enumerate(sizes)}
+        segmenter_info = fit_and_save_segmenter(paths["clustering"], X_segments)
+        sizes = np.array(segmenter_info["sizes"])
+        shares = segmenter_info["shares_pct"]
         print(f"clustering artifact: {paths['clustering'].relative_to(REPO_ROOT)}"
-              f"  k = {FINAL_K}  sizes {sizes.tolist()}")
+              f"  k = {segmenter_info['k']}  sizes {segmenter_info['sizes']}")
     else:
         print("\nskipping the clustering artifact (not in --tasks)")
         sizes, shares = np.zeros(FINAL_K, dtype=int), {}
