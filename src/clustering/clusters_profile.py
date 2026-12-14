@@ -22,7 +22,6 @@ TOP_SEGMENTS = 3
 
 
 def describe(row, overall):
-    """A short plain-language reading of one cluster against all bookings."""
     traits = []
 
     lead = row["mean_LeadTime"] / overall["LeadTime"]
@@ -64,7 +63,6 @@ def describe(row, overall):
 
 
 def load_segmenter(path=ARTIFACT):
-    """The deployed segmenter, or a clear message about the missing artifact."""
     artifact = REPO_ROOT / path
     if not artifact.exists():
         raise SystemExit(f"{path} is missing: run python src/clustering/artifacts.py first")

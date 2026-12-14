@@ -13,7 +13,6 @@ from src.clustering.baseline import FINAL_K, kmeans_pipeline, load_selected
 
 
 def fit_and_save_segmenter(path, X=None):
-    """Fit K-Means with k = FINAL_K on the selected inputs and save it to `path`."""
     if X is None:
         X = load_selected()
     segmenter = kmeans_pipeline(X, FINAL_K)

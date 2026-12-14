@@ -1,5 +1,3 @@
-"
-
 import sys
 from pathlib import Path
 
@@ -93,7 +91,7 @@ def main():
             )
         print(f"{model}: baseline and tuned rows recorded")
 
-    print("saved:", OUTPUTS / "results_clustering.csv")
+    print("saved: outputs/results_clustering.csv")
 
 
 if __name__ == "__main__":

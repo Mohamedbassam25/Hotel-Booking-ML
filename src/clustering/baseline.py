@@ -109,7 +109,6 @@ def kmeans_elbow(X, sample=None, k_values=None):
 
 
 def full_data_metrics(X, k):
-    """Silhouette and Davies-Bouldin for one k, computed on every training row."""
     pipe = kmeans_pipeline(X, k)
     labels = pipe.fit_predict(X)
     matrix = pipe.named_steps["pre"].transform(X)
