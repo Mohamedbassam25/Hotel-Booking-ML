@@ -1,13 +1,3 @@
-"""Profile of the deployed K-Means segmentation, written for interpretation.
-
-Fits K-Means with k = 5 on all 40,852 training rows, the configuration NOTES.md
-deploys, and writes one row per cluster to outputs/clusters_profile.csv: how many
-bookings, the share of the data, the mean of each of the four numeric attributes,
-the MarketSegment mix, and a short plain-language reading of the numbers.
-
-Label-free: no IsCanceled, no ReservationStatus, no outcome column is read.
-"""
-
 import sys
 from pathlib import Path
 
@@ -17,16 +7,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import joblib
+
 from src.clustering.baseline import (
     CATEGORICAL_COLS,
     FINAL_K,
     NUMERIC_COLS,
-    kmeans_pipeline,
     load_selected,
 )
-from src.preprocessing.pipeline import build_preprocessor
 
 PROFILE_TABLE = "outputs/clusters_profile.csv"
+ARTIFACT = "artifacts/kmeans.joblib"
 TOP_SEGMENTS = 3
 
 
@@ -72,10 +63,18 @@ def describe(row, overall):
             f"({row['segment_share_pct']:.0f}%), " + ", ".join(traits) + ".")
 
 
+def load_segmenter(path=ARTIFACT):
+    """The deployed segmenter, or a clear message about the missing artifact."""
+    artifact = REPO_ROOT / path
+    if not artifact.exists():
+        raise SystemExit(f"{path} is missing: run python src/clustering/artifacts.py first")
+    return joblib.load(artifact)
+
+
 def main():
     X = load_selected()
-    pipe = kmeans_pipeline(X, FINAL_K)
-    labels = pipe.fit_predict(X)
+    pipe = load_segmenter()
+    labels = pipe.predict(X)
     matrix = pipe.named_steps["pre"].transform(X)
 
     frame = X.copy()
@@ -101,7 +100,7 @@ def main():
     Path(PROFILE_TABLE).parent.mkdir(parents=True, exist_ok=True)
     profile.to_csv(PROFILE_TABLE, index=False)
 
-    print("deployed segmentation: K-Means, k =", FINAL_K, "on", len(X), "training rows")
+    print("deployed segmentation: K-Means, k =", FINAL_K, "from", ARTIFACT, "|", len(X), "training rows")
     print("features after preprocessing:", matrix.shape[1])
     print()
     print(profile.to_string(index=False))

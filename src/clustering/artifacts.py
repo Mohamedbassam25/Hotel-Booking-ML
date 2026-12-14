@@ -1,14 +1,3 @@
-"""Fit and save the deployed K-Means segmenter.
-
-The clustering artifact is written here, with the clustering code, so there is exactly
-one place that produces `artifacts/kmeans.joblib`. `src/inference/fit_artifacts.py`
-imports `fit_and_save_segmenter` instead of fitting K-Means itself.
-
-Run from the repository root:
-
-    python src/clustering/artifacts.py
-"""
-
 import argparse
 import sys
 from pathlib import Path

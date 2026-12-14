@@ -30,6 +30,7 @@ EVAL_SEED = 42
 ADR_TARGET = "data/y_adr_train.csv"
 ELBOW_FIGURE = "outputs/figures/clusters_elbow.png"
 SEARCH_TABLE = "outputs/clustering_kmeans_search.csv"
+FULL_EVAL_TABLE = "outputs/clustering_kmeans_full_eval.csv"
 
 
 def load_selected(path="data/X_train.csv", adr_path=ADR_TARGET):
@@ -105,6 +106,21 @@ def kmeans_elbow(X, sample=None, k_values=None):
     table["inertia_drop_pct"] = (-table["inertia"].pct_change() * 100).round(1)
     table["eligible"] = table["min_share_pct"] >= MIN_CLUSTER_SHARE
     return table[["k", "inertia", "inertia_drop_pct", "silhouette", "davies_bouldin", "min_share_pct", "eligible", "fit_seconds", "full_fit_seconds"]]
+
+
+def full_data_metrics(X, k):
+    """Silhouette and Davies-Bouldin for one k, computed on every training row."""
+    pipe = kmeans_pipeline(X, k)
+    labels = pipe.fit_predict(X)
+    matrix = pipe.named_steps["pre"].transform(X)
+    silhouette, dbi = internal_metrics(matrix, labels)
+    return {
+        "k": k,
+        "rows": int(len(X)),
+        "silhouette": silhouette,
+        "davies_bouldin": dbi,
+        "min_share_pct": min_share_pct(labels),
+    }
 
 
 def best_eligible(table, score="silhouette"):
@@ -210,6 +226,12 @@ def main():
     print()
     best = best_eligible(table)
     print("tuned k by silhouette with every cluster at least", MIN_CLUSTER_SHARE, "% of the sample:", int(best["k"]))
+    print()
+    print("the same two configurations scored on every training row:")
+    full = pd.DataFrame([full_data_metrics(X, FINAL_K), full_data_metrics(X, int(best["k"]))])
+    print(full.to_string(index=False))
+    full.to_csv(FULL_EVAL_TABLE, index=False)
+    print("saved:", FULL_EVAL_TABLE)
     print()
     pipe = kmeans_pipeline(X, FINAL_K)
     labels, fit_seconds = timed_fit(pipe, X)

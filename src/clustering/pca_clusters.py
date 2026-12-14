@@ -1,12 +1,3 @@
-"""Two-dimensional PCA view of the deployed cluster structure.
-
-Fits the deployed K-Means (k = 5 on all 40,852 training rows), projects the
-preprocessed bookings on their first two principal components and draws the
-clusters with their centroids. The explained variance of both components is
-printed on the axes and in the title.
-
-Label-free: the figure uses cluster assignments and booking attributes only.
-"""
 
 import sys
 from pathlib import Path
@@ -21,16 +12,22 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.clustering.baseline import FINAL_K, RANDOM_STATE, kmeans_pipeline, load_selected
+import joblib
+
+from src.clustering.baseline import FINAL_K, RANDOM_STATE, load_selected
 
 PCA_FIGURE = "outputs/figures/clusters_pca.png"
+ARTIFACT = "artifacts/kmeans.joblib"
 PLOT_SAMPLE = 8000
 
 
 def main():
     X = load_selected()
-    pipe = kmeans_pipeline(X, FINAL_K)
-    labels = pipe.fit_predict(X)
+    artifact = REPO_ROOT / ARTIFACT
+    if not artifact.exists():
+        raise SystemExit(f"{ARTIFACT} is missing: run python src/clustering/artifacts.py first")
+    pipe = joblib.load(artifact)
+    labels = pipe.predict(X)
     matrix = pipe.named_steps["pre"].transform(X)
 
     pca = PCA(n_components=2, random_state=RANDOM_STATE)

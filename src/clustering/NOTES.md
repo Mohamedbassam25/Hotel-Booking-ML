@@ -103,18 +103,18 @@ hierarchical. Davies-Bouldin is reported next to it, and BIC is reported as a se
 of the GMM fit; BIC is not the selection rule.
 
 Table: outputs/clustering_gmm_search.csv, 36 rows, columns covariance, components,
-silhouette, davies_bouldin, bic, min_share_pct, eligible, fit_seconds. 19 of the 36 are
+silhouette, davies_bouldin, bic, min_share_pct, eligible, fit_seconds. 18 of the 36 are
 eligible.
 
-Baseline configuration: full covariance, 5 components, silhouette 0.1236,
-Davies-Bouldin 1.9291, smallest cluster 4.84% of the sample. It passes the 1% rule and is
-the baseline row the tuned configuration is compared against in
-outputs/results_clustering.csv.
+Baseline configuration: full covariance, 5 components, silhouette 0.1222,
+Davies-Bouldin 1.7914, smallest cluster 0.50% of the sample. It fails the 1% rule, so it is
+a reference point and never a candidate; it is still the baseline row the tuned
+configuration is compared against in outputs/results_clustering.csv.
 
-After the search: spherical covariance, 3 components, silhouette 0.2615,
-Davies-Bouldin 1.5426, smallest cluster 18.00% of the sample.
+After the search: spherical covariance, 3 components, silhouette 0.2611,
+Davies-Bouldin 1.5176, smallest cluster 17.78% of the sample.
 
-The lowest BIC belongs to diag with 10 components (-393,503.3), which is not the
+The lowest BIC belongs to diag with 8 components (-379,165.4), which is not the
 silhouette choice. BIC keeps improving as components are added, so it is reported and
 not used to select.
 
@@ -141,7 +141,9 @@ deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.j
 
 | Command (run from the repository root) | Writes |
 | --- | --- |
-| `python src/evaluation/compare_clustering.py` | `outputs/results_clustering.csv` and `outputs/comparison_clustering.csv` with the delta columns |
+| `python src/clustering/baseline.py` | `outputs/clustering_kmeans_search.csv`, `outputs/clustering_kmeans_full_eval.csv` and `outputs/figures/clusters_elbow.png` |
+| `python src/clustering/record_results.py` | `outputs/results_clustering.csv`, the six rows in the shared results schema |
+| `python src/evaluation/compare_clustering.py` | `outputs/comparison_clustering.csv` and `outputs/comparison_clustering.md` with the delta columns |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
 | `python src/clustering/pca_clusters.py` | `outputs/figures/clusters_pca.png` |
 
@@ -157,19 +159,25 @@ adds `silhouette_delta`, `davies_bouldin_delta` and `min_share_pct_delta`, and w
 quoted below. The older `src/clustering/compare.py` was removed: it wrote the same rows to the
 same path without the deltas, so whichever ran last silently decided the contents.
 
-`compare_clustering.py` fits nothing for the table. It reads the three search tables from sections 3 and
-4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
-`clustering_gmm_search.csv`) and lays them side by side, so every row in the table below is a
-number one of those scripts printed. It writes the same six rows twice: `outputs/comparison_clustering.csv`
-as one wide table for reading, and `outputs/results_clustering.csv` through
-`src/evaluation/record.py`, so clustering sits in the same `results_<task>.csv` schema as regression.
-Its only fit is the deployed K-Means, reported on its own at the end of its output and not mixed
-into the table.
+`src/clustering/record_results.py` writes the six rows. It reads the three search tables from
+sections 3 and 4 (`clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`,
+`clustering_gmm_search.csv`) and records one baseline row and one tuned row per algorithm through
+`src/evaluation/record.py`, so every number in the table below is a row one of those scripts
+printed and clustering sits in the same `results_<task>.csv` schema as regression and
+classification. It fits nothing.
+
+`compare_clustering.py` fits nothing either. It reads those six rows back from
+`outputs/results_clustering.csv`, adds the three delta columns and writes the wide table quoted
+below, so the two scripts never write the same path.
 
 ### 5.2 Baseline versus tuned, all three algorithms on the same 5,000 rows
 
 Every row is scored on the one common evaluation sample of 5,000 rows (seed 42), so the six
-numbers are directly comparable. Baseline is k = 5 for all three algorithms, the configuration
+numbers are directly comparable. K-Means is also scored on all 40,852 training rows, as the
+brief asks wherever it is practical: `outputs/clustering_kmeans_full_eval.csv` gives k = 5 at
+silhouette 0.2329, Davies-Bouldin 1.3741 and a smallest cluster of 7.35%, and k = 2 at 0.2588,
+1.5337 and 23.59%. The ranking is the same as on the sample, and the deployed k = 5 fit quoted
+in 5.4 is that full-data number. Baseline is k = 5 for all three algorithms, the configuration
 each script started from. Tuned is the highest silhouette among the configurations that pass
 the 1% eligibility rule.
 
@@ -180,13 +188,13 @@ the 1% eligibility rule.
 | Agglomerative | baseline | ward, k = 5 | 5 | 0.1825 | 1.4426 | 5.46 | yes |
 | Agglomerative | tuned | ward, k = 2 | 2 | **0.2702** | 1.3992 | 17.48 | yes |
 | GMM | baseline | full covariance, 5 components | 5 | 0.1222 | 1.7914 | 0.50 | **no** |
-| GMM | tuned | full covariance, 2 components | 2 | **0.1444** | 2.0701 | 8.56 | yes |
+| GMM | tuned | spherical covariance, 3 components | 3 | **0.2611** | 1.5176 | 17.78 | yes |
 
 What the table says:
 
 - **Every algorithm improves on its own baseline.** K-Means 0.2290 to 0.2614, ward 0.1825 to
-  0.2702, GMM 0.1222 to 0.1444. For GMM the baseline does not even qualify: its fifth component
-  holds 0.50% of the sample, below the 1% floor, so the 0.1222 row is a reference point and
+  0.2702, GMM 0.1222 to 0.2611. The GMM baseline is the one row that does not clear the 1%
+  rule: its fifth component holds 0.50% of the sample, so that row is a reference point and
   never a candidate.
 - **The highest silhouette in the study is a degenerate solution.** Complete linkage at k = 2
   scores 0.7131 and average linkage at k = 2 scores 0.7574, far above everything else, and both
@@ -194,16 +202,21 @@ What the table says:
   bookings. They are rejected by the same 1% rule that was applied to every other configuration.
   A score that high on this data means the algorithm isolated an outlier, not that it found
   segments.
-- **GMM is the weakest of the three on this feature space.** 0.1444 against 0.2614 and 0.2702.
-  Its BIC prefers diagonal covariance with 8 components (-379,165.4), which is not the
-  silhouette choice; BIC keeps improving as components are added, so it is reported as a second
-  view and is not the selection rule.
+- **The three algorithms land close together on this feature space.** GMM at 0.2611 is level
+  with K-Means at 0.2614 and below ward at 0.2702, so no algorithm separates the data clearly
+  better than the others; the gap between them is smaller than the gap each one closes against
+  its own baseline. GMM reaches that score with three components and spherical covariance, the
+  simplest shape in its search space.
+- **BIC does not agree with silhouette, and is reported only as a second view.** Its lowest
+  value is diagonal covariance with 8 components (-379,165.4), a configuration whose smallest
+  cluster holds 0.80% of the sample and is therefore ineligible. BIC keeps improving as
+  components are added, so it is never used to select.
 - **The head-to-head winner is ward with k = 2 at 0.2702**, and it is reported as such. It is
   not the configuration we deploy, for the reason in the model-selection paragraph at the top of
   these notes: two clusters split the data in half and there is nothing to describe.
 
 The deployed model is K-Means with k = 5 fitted on all 40,852 training rows. Its own fit, as
-`compare_clustering.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
+`src/clustering/baseline.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
 training data, inertia 92,826.25, 12 features after preprocessing, fit time 0.26 s. As the
 protocol says, it is reported separately and is not one of the rows above.
 
@@ -247,8 +260,8 @@ question is answered in the classification notes.
 ### 5.4 The PCA two-dimensional view
 
 `outputs/figures/clusters_pca.png` projects the deployed segmentation on the first two
-principal components: an 8,000-booking seeded sample of the training set, one marker per
-cluster centroid, cluster sizes in the legend.
+principal components: an 8,000-booking seeded sample of the training set drawn as one dot per
+booking, with the five cluster centroids marked on top of them and cluster sizes in the legend.
 
 - PC1 explains 34.2% of the variance and loads on `TotalGuests` (+0.70) and `ADR` (+0.65): the
   party-size-and-price axis. Right means larger parties paying more, left means small cheap
