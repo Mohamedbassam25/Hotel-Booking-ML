@@ -1,15 +1,28 @@
+import sys
+
 import pandas as pd
 
-def main():
+TARGET = "IsCanceled"
+STATUS_COLUMNS = ["ReservationStatus", "ReservationStatusDate"]
+REGRESSION_TARGET = "ADR"
+
+
+def load_split():
+    """Read the four split files. Targets come back as series."""
     X_train = pd.read_csv("data/X_train.csv")
     X_test = pd.read_csv("data/X_test.csv")
     y_train = pd.read_csv("data/y_train.csv").iloc[:, 0]
+    y_test = pd.read_csv("data/y_test.csv").iloc[:, 0]
+    return X_train, X_test, y_train, y_test
 
+
+def print_sections(X_train, X_test, y_train, y_test):
+    """The five sections the report quotes. Warnings only, never failing."""
     print("--- 1. target inside features? ---")
     print("IsCanceled in X:", "IsCanceled" in X_train.columns)
 
     print("\n--- 2. known leaky columns ---")
-    for c in ["ReservationStatus", "ReservationStatusDate"]:
+    for c in STATUS_COLUMNS:
         print(c, "in X:", c in X_train.columns)
 
     print("\n--- 3. correlation with target ---")
@@ -22,7 +35,6 @@ def main():
     print(const)
 
     print("\n--- 5. train/test overlap ---")
-    y_test = pd.read_csv("data/y_test.csv").iloc[:, 0]
     tr = set(map(tuple, X_train.values))
     te = set(map(tuple, X_test.values))
     overlap = tr & te
@@ -42,5 +54,60 @@ def main():
                 diff += 1
     print("overlap rows in test with same label:", same)
     print("overlap rows in test with different label:", diff)
+
+
+def run_checks(X_train, X_test):
+    """Hard invariants. Each one returns the offending columns, empty when it holds."""
+    checks = []
+
+    leaked_target = [TARGET] if TARGET in X_train.columns or TARGET in X_test.columns else []
+    checks.append(("IsCanceled is not a column of X_train or X_test", leaked_target))
+
+    leaked_status = [
+        c for c in STATUS_COLUMNS if c in X_train.columns or c in X_test.columns
+    ]
+    checks.append((
+        "ReservationStatus and ReservationStatusDate are not columns of X_train or X_test",
+        leaked_status,
+    ))
+
+    constants = [c for c in X_train.columns if X_train[c].nunique() <= 1]
+    checks.append(("X_train has no constant columns", constants))
+
+    # ADR is the regression target; it must never reach a classification feature set.
+    leaked_regression_target = (
+        [REGRESSION_TARGET]
+        if REGRESSION_TARGET in X_train.columns or REGRESSION_TARGET in X_test.columns
+        else []
+    )
+    checks.append(("ADR is not a column of X_train or X_test", leaked_regression_target))
+
+    return checks
+
+
+def print_checks(checks):
+    """One PASS/FAIL line per check, then a count of the failures."""
+    print("\n--- 6. hard checks ---")
+    failed = 0
+    for name, offenders in checks:
+        if offenders:
+            failed += 1
+            print(f"FAIL  {name}: found {', '.join(offenders)}")
+        else:
+            print(f"PASS  {name}")
+    if failed:
+        print(f"\n{failed} of {len(checks)} hard checks failed")
+    else:
+        print(f"\nall {len(checks)} hard checks passed")
+    return failed
+
+
+def main():
+    X_train, X_test, y_train, y_test = load_split()
+    print_sections(X_train, X_test, y_train, y_test)
+    failed = print_checks(run_checks(X_train, X_test))
+    return 1 if failed else 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
