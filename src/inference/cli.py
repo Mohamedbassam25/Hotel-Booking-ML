@@ -39,6 +39,7 @@ CLUSTERING_SEARCH_SCRIPTS = [
     "src/clustering/gmm.py",
 ]
 CLUSTERING_SUMMARY_SCRIPTS = [
+    "src/clustering/compare.py",
     CLUSTERING_REPORT_SCRIPT,
     "src/clustering/clusters_profile.py",
     "src/clustering/pca_clusters.py",
