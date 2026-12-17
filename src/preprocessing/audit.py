@@ -1,10 +1,27 @@
+import re
 import sys
+from pathlib import Path
 
 import pandas as pd
+from sklearn.model_selection import train_test_split
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 TARGET = "IsCanceled"
 STATUS_COLUMNS = ["ReservationStatus", "ReservationStatusDate"]
 REGRESSION_TARGET = "ADR"
+TEST_FILE_PATTERN = re.compile(r"X_test|y_test|x_test|y_adr_test")
+ALLOWED_TEST_READERS = {
+    "src/preprocessing/split.py",
+    "src/preprocessing/outliers.py",
+    "src/preprocessing/pipeline.py",
+    "src/preprocessing/audit.py",
+    "src/evaluation/final_test.py",
+}
+MONTHS = {
+    "January": 1, "February": 2, "March": 3, "April": 4,
+    "May": 5, "June": 6, "July": 7, "August": 8,
+    "September": 9, "October": 10, "November": 11, "December": 12,
+}
 
 
 def load_split():
@@ -56,6 +73,54 @@ def print_sections(X_train, X_test, y_train, y_test):
     print("overlap rows in test with different label:", diff)
 
 
+def training_country_counts(seed=42):
+    """Rebuild the feature table with the raw Country kept aside, split it like split.py, count countries on train rows."""
+    df = pd.read_csv(REPO_ROOT / "data" / "H2_clean.csv")
+    df["ArrivalMonth"] = df["ArrivalDateMonth"].map(MONTHS)
+    df = df.drop(columns=["ArrivalDateMonth"])
+    df["TotalNights"] = df["StaysInWeekendNights"] + df["StaysInWeekNights"]
+    df["TotalGuests"] = (df["Adults"] + df["Children"] + df["Babies"]).astype(int)
+    df["IsFamily"] = ((df["Children"] + df["Babies"]) > 0).astype(int)
+    df["HasAgent"] = (df["Agent"] != "Unknown").astype(int)
+    top = df["Country"].value_counts().head(10).index
+    df["CountryGroup"] = df["Country"].where(df["Country"].isin(top), "Other")
+    df = df.drop(columns=["Agent", "ReservationStatus", "ReservationStatusDate", "AssignedRoomType"])
+    key = [c for c in df.columns if c not in (TARGET, "Country")]
+    df = df.drop_duplicates(subset=key).drop(columns=["BookingChanges", "DepositType"])
+    features = pd.read_csv(REPO_ROOT / "data" / "H2_features.csv")
+    rebuilt = df.drop(columns=["Country"]).reset_index(drop=True)
+    if not rebuilt.equals(features[rebuilt.columns]):
+        raise ValueError("could not rebuild data/H2_features.csv; rerun the pipeline from clean_data.py")
+    train, _ = train_test_split(df, test_size=0.2, random_state=seed, stratify=df[TARGET])
+    return set(top), set(train["Country"].value_counts().head(10).index)
+
+
+def week_rule_mismatches():
+    """Rows of data/H2.csv whose ArrivalDateWeekNumber differs from the week rule predict.py uses."""
+    from datetime import date
+    if str(REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(REPO_ROOT))
+    from src.inference.predict import arrival_week_number
+    raw = pd.read_csv(REPO_ROOT / "data" / "H2.csv",
+                      usecols=["ArrivalDateYear", "ArrivalDateMonth", "ArrivalDateDayOfMonth", "ArrivalDateWeekNumber"])
+    rows = zip(raw["ArrivalDateYear"], raw["ArrivalDateMonth"].str.strip().map(MONTHS),
+               raw["ArrivalDateDayOfMonth"], raw["ArrivalDateWeekNumber"])
+    return sum(arrival_week_number(date(y, m, d)) != w for y, m, d, w in rows)
+
+
+def scripts_reading_test_split():
+    """Every Python file under src/ or tests/ or main.py that names a test-split file."""
+    files = [REPO_ROOT / "main.py", *sorted((REPO_ROOT / "src").rglob("*.py"))]
+    tests = REPO_ROOT / "tests"
+    if tests.exists():
+        files += sorted(tests.rglob("*.py"))
+    readers = set()
+    for path in files:
+        if TEST_FILE_PATTERN.search(path.read_text(encoding="utf-8")):
+            readers.add(path.relative_to(REPO_ROOT).as_posix())
+    return readers
+
+
 def run_checks(X_train, X_test):
     """Hard invariants. Each one returns the offending columns, empty when it holds."""
     checks = []
@@ -81,6 +146,29 @@ def run_checks(X_train, X_test):
         else []
     )
     checks.append(("ADR is not a column of X_train or X_test", leaked_regression_target))
+
+    post_booking = [c for c in ["BookingChanges", "AssignedRoomType", "DepositType"]
+                    if c in X_train.columns or c in X_test.columns]
+    checks.append(("BookingChanges, AssignedRoomType and DepositType are not columns of X", post_booking))
+
+    full_top, train_top = training_country_counts()
+    country_gap = sorted(full_top ^ train_top)
+    checks.append((
+        "CountryGroup's top 10 countries are the same when counted on training rows only",
+        country_gap,
+    ))
+
+    wrong_weeks = week_rule_mismatches()
+    checks.append((
+        "the week rule used for new bookings reproduces ArrivalDateWeekNumber on every raw row",
+        [f"{wrong_weeks} rows differ"] if wrong_weeks else [],
+    ))
+
+    extra_readers = sorted(scripts_reading_test_split() - ALLOWED_TEST_READERS)
+    checks.append((
+        "only the split, outlier, audit, pipeline self-check and final_test scripts name the test files",
+        extra_readers,
+    ))
 
     return checks
 
