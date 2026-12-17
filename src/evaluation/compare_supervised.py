@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -16,9 +17,20 @@ METRICS = {
 }
 
 
+def configured_models(task):
+    """The models the pipeline runs, in the order config.yaml lists them.
+
+    `outputs/results_<task>.csv` keeps every row ever recorded, including models that are no
+    longer part of the pipeline; the comparison table features only the configured models.
+    """
+    config = yaml.safe_load((REPO_ROOT / "config.yaml").read_text(encoding="utf-8"))
+    return list(config["tasks"][task]["models"])
+
+
 def compare(task):
     """One row per model: baseline, tuned, and the difference for every metric."""
     table = pd.read_csv(OUTPUTS / f"results_{task}.csv")
+    table = table[table["model"].isin(configured_models(task))]
     rows = []
     for model, group in table.groupby("model", sort=False):
         stages = group.set_index("stage")
