@@ -35,12 +35,20 @@ SEARCH_SPACES = {
         "model__min_samples_leaf": [1, 2, 5],
         "model__max_features": [0.3, 0.5, "sqrt", 1.0],
     },
+    "XGBRegressor": {
+        "model__n_estimators": [100, 200, 400],
+        "model__max_depth": [3, 4, 6, 8],
+        "model__learning_rate": [0.03, 0.05, 0.1],
+        "model__subsample": [0.8, 1.0],
+        "model__min_child_weight": [1, 5],
+    },
 }
 
 N_ITER = {
     "LinearRegression": 4,
     "DecisionTreeRegressor": 25,
     "RandomForestRegressor": 12,
+    "XGBRegressor": 10,
 }
 
 

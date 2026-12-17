@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.regression.models import build_pipeline, load_training_data, selected_model
+from src.regression.models import build_pipeline, load_training_data, selected_model, selection_note
 from src.tuning.search import _load_config
 
 
@@ -28,6 +28,7 @@ def train(config=None):
 
 def main():
     path, name, params, fit_seconds, columns = train()
+    print("selection rule:", selection_note())
     print("model:", name, "(tuned)", params)
     print("trained on all training rows, input columns:", len(columns))
     print("fit seconds:", round(fit_seconds, 1))
