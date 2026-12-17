@@ -1,0 +1,55 @@
+{
+  "fitted_at": "2026-12-17T16:03:03+0200",
+  "training_rows": 40852,
+  "input_columns": [
+    "LeadTime",
+    "ArrivalDateYear",
+    "ArrivalDateWeekNumber",
+    "ArrivalDateDayOfMonth",
+    "StaysInWeekendNights",
+    "StaysInWeekNights",
+    "Adults",
+    "Children",
+    "Babies",
+    "Meal",
+    "MarketSegment",
+    "DistributionChannel",
+    "IsRepeatedGuest",
+    "PreviousCancellations",
+    "PreviousBookingsNotCanceled",
+    "ReservedRoomType",
+    "CustomerType",
+    "RequiredCarParkingSpaces",
+    "TotalOfSpecialRequests",
+    "ArrivalMonth",
+    "TotalNights",
+    "TotalGuests",
+    "IsFamily",
+    "HasAgent",
+    "CountryGroup"
+  ],
+  "preprocessed_columns": 58,
+  "pca": {
+    "artifact": "artifacts/pca.joblib",
+    "components": 21,
+    "variance_kept": 0.9529,
+    "first_five_ratios": [
+      0.1499,
+      0.1104,
+      0.1064,
+      0.0886,
+      0.0619
+    ]
+  },
+  "lda": {
+    "artifact": "artifacts/lda.joblib",
+    "components": 1,
+    "target": "IsCanceled",
+    "classes": [
+      0,
+      1
+    ]
+  },
+  "used_by_deployed_models": false,
+  "comparison": "outputs/comparison_dimred.csv"
+}
