@@ -10,6 +10,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
+from xgboost import XGBClassifier
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -32,13 +33,37 @@ def model_names(config=None):
 
 
 def make_estimator(name, seed):
+    """One untuned estimator. Every setting is the library default except where a comment says otherwise.
+
+    `max_iter` is raised only so the solver converges and `n_jobs=-1` only uses the machine's
+    cores; neither is tuning.
+    """
     if name == "LogisticRegression":
         return LogisticRegression(max_iter=1000)
     if name == "DecisionTreeClassifier":
         return DecisionTreeClassifier(random_state=seed)
     if name == "RandomForestClassifier":
         return RandomForestClassifier(random_state=seed, n_jobs=-1)
+    if name == "XGBClassifier":
+        return XGBClassifier(random_state=seed, n_jobs=-1, verbosity=0)
     raise ValueError(f"Unknown classification model: {name}")
+
+
+def describe_estimator(estimator):
+    """`Name(key=value, ...)` with only the settings this project changed from the library defaults.
+
+    XGBoost's own repr lists every parameter it has, which does not fit a table cell.
+    """
+    name = type(estimator).__name__
+    try:
+        defaults = type(estimator)().get_params()
+    except Exception:
+        return repr(estimator)
+    chosen = {key: value for key, value in estimator.get_params().items()
+              if repr(defaults.get(key)) != repr(value)}
+    if not chosen:
+        return f"{name}()"
+    return f"{name}(" + ", ".join(f"{key}={value!r}" for key, value in chosen.items()) + ")"
 
 
 def build_pipeline(name, X, seed):
@@ -90,7 +115,8 @@ def evaluate(pipeline, X, y, folds):
     return classification_metrics(y_true, y_pred, y_proba), fit_seconds, y_true, y_pred, y_proba
 
 
-def update_notes_md(notes_path: Path, n_train: int, n_cols: int, n_scored: int, cancel_rate: float, results: dict) -> None:
+def update_notes_md(notes_path: Path, n_train: int, n_cols: int, n_scored: int, cancel_rate: float,
+                    results: dict, settings: dict) -> None:
     """Replaces only Section 3 (Baseline result) in NOTES.md without touching anything else."""
     if not notes_path.exists():
         raise FileNotFoundError(f"Could not find {notes_path}")
@@ -105,13 +131,15 @@ def update_notes_md(notes_path: Path, n_train: int, n_cols: int, n_scored: int, 
         f"| {m['confusion_matrix']['fp']} | {m['confusion_matrix']['tn']} |"
         for name, (m, _) in results.items()
     )
+    settings_rows = "\n".join(f"| {name} | `{text}` |" for name, text in settings.items())
     new_section = (
         "## 3. Baseline result\n\n"
-        "Three untuned models, each inside a Pipeline with `build_preprocessor`: "
-        "`LogisticRegression(max_iter=1000)`, `DecisionTreeClassifier(random_state=42)` and "
-        "`RandomForestClassifier(random_state=42)`. Every other setting is the scikit-learn default; "
-        "`max_iter` is raised only so the solver converges on the one-hot columns, and `n_jobs=-1` only speeds up the forest. "
-        "None of this is tuning.\n\n"
+        f"The {len(settings)} untuned models, each inside a Pipeline with `build_preprocessor`:\n\n"
+        "| Model | Settings |\n"
+        "|---|---|\n"
+        f"{settings_rows}\n\n"
+        "Every other setting is the scikit-learn default; `max_iter` is raised only so the solver converges "
+        "on the one-hot columns and `n_jobs=-1` only uses the machine's cores. None of this is tuning.\n\n"
         f"- Method: {CV_LABEL} on the training set only ({n_train:,} rows, {n_cols} input columns). "
         "Each fold trains on earlier bookings and validates on the next block of later bookings, "
         "the same folds that `run_search` uses for tuning. The test set was not opened.\n"
@@ -155,9 +183,11 @@ def main():
     print()
 
     results = {}
+    settings = {}
     scored_true = None
     for name in model_names(config):
         pipeline = build_pipeline(name, X, seed)
+        settings[name] = describe_estimator(pipeline.named_steps["model"])
         metrics, fit_seconds, y_true, _, _ = evaluate(pipeline, X, y, folds)
         path = log_result(
             TASK,
@@ -186,7 +216,7 @@ def main():
     print("saved:", path.relative_to(REPO_ROOT))
 
     notes_file = Path(__file__).resolve().parent / "NOTES.md"
-    update_notes_md(notes_file, len(X), X.shape[1], len(scored_true), cancel_rate, results)
+    update_notes_md(notes_file, len(X), X.shape[1], len(scored_true), cancel_rate, results, settings)
 
 
 if __name__ == "__main__":

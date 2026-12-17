@@ -45,6 +45,13 @@ SEARCH_SPACES = {
         "model__max_features": ["sqrt", 0.5],
         "model__class_weight": [None, "balanced"],
     },
+    "XGBClassifier": {
+        "model__n_estimators": [100, 200, 400],
+        "model__max_depth": [3, 4, 6],
+        "model__learning_rate": [0.03, 0.05, 0.1],
+        "model__subsample": [0.8, 1.0],
+        "model__min_child_weight": [1, 5],
+    },
 }
 
 # Settings sampled per model. A random search never tries more settings than exist.
@@ -52,6 +59,7 @@ N_ITER = {
     "LogisticRegression": 12,
     "DecisionTreeClassifier": 25,
     "RandomForestClassifier": 12,
+    "XGBClassifier": 10,
 }
 
 
@@ -102,7 +110,9 @@ def refit_and_log(name, params, config, X, y, folds):
 def selected_model(config):
     """The tuned model with the best F1 in results_classification.csv, and its best settings."""
     results = pd.read_csv(REPO_ROOT / "outputs" / f"results_{TASK}.csv")
-    tuned = results[results["stage"] == "tuned"]
+    # The results file keeps every row ever recorded, so the rule ranks only the models this
+    # pipeline runs: the list in config.yaml.
+    tuned = results[(results["stage"] == "tuned") & results["model"].isin(model_names(config))]
     if tuned.empty:
         raise ValueError("Run src/classification/tune.py first: no tuned rows found")
     selection = config["tasks"][TASK]["selection"]
@@ -147,7 +157,7 @@ def main(refit_only=False):
     print("saved: outputs/results_classification.csv and outputs/tuning/classification_<model>.json")
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Tune the three classification models and log the tuned rows.")
+    parser = argparse.ArgumentParser(description="Tune every classification model in config.yaml and log the tuned rows.")
     parser.add_argument(
         "--refit-only",
         action="store_true",
