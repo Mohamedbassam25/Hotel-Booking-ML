@@ -1,4 +1,47 @@
 {
+  "search": {
+    "task": "classification",
+    "model": "DecisionTreeClassifier",
+    "method": "RandomizedSearchCV",
+    "search_space": {
+      "model__max_depth": [
+        3,
+        5,
+        8,
+        12,
+        20,
+        null
+      ],
+      "model__min_samples_leaf": [
+        1,
+        5,
+        20,
+        50
+      ],
+      "model__min_samples_split": [
+        2,
+        10,
+        30
+      ],
+      "model__criterion": [
+        "gini",
+        "entropy"
+      ],
+      "model__class_weight": [
+        null,
+        "balanced"
+      ]
+    },
+    "settings_in_space": 288,
+    "settings_tried": 25,
+    "scoring": "f1",
+    "selection_metric": "f1",
+    "selection_direction": "maximize",
+    "cv": "chronological 5-fold on booking date (TimeSeriesSplit over booking days)",
+    "training_rows": 40852,
+    "seed": 42,
+    "note_backfill": "search record added in the final review from the tune.py search space; the search itself was not rerun"
+  },
   "best_params_": {
     "model__min_samples_split": 10,
     "model__min_samples_leaf": 50,

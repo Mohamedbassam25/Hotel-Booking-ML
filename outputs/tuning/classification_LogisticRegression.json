@@ -1,4 +1,32 @@
 {
+  "search": {
+    "task": "classification",
+    "model": "LogisticRegression",
+    "method": "RandomizedSearchCV",
+    "search_space": {
+      "model__C": [
+        0.001,
+        0.01,
+        0.1,
+        1,
+        10,
+        100
+      ],
+      "model__class_weight": [
+        null,
+        "balanced"
+      ]
+    },
+    "settings_in_space": 12,
+    "settings_tried": 12,
+    "scoring": "f1",
+    "selection_metric": "f1",
+    "selection_direction": "maximize",
+    "cv": "chronological 5-fold on booking date (TimeSeriesSplit over booking days)",
+    "training_rows": 40852,
+    "seed": 42,
+    "note_backfill": "search record added in the final review from the tune.py search space; the search itself was not rerun"
+  },
   "best_params_": {
     "model__class_weight": "balanced",
     "model__C": 0.01
