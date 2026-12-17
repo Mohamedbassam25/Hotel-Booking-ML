@@ -8,6 +8,7 @@ of the project expects:
     artifacts/kmeans.joblib          the deployed segmentation, K-Means k = 5 (written by src/clustering/artifacts.py)
     artifacts/defaults.json          one representative booking, used to prefill the form
     artifacts/metadata.json          what was fitted, on what, and how it scored
+    artifacts/pca.joblib, lda.joblib the fitted PCA and LDA (src/features/dimred_artifacts.py)
 
 Where a task already has its own training script, this script runs that script
 instead of fitting a second, different model: the application must serve the model
@@ -58,6 +59,14 @@ def load_supervised():
     return X, y_adr, y_cancel, dropped
 
 
+def load_outlier_caps() -> dict:
+    """The training caps written by src/preprocessing/outliers.py, applied again at prediction time."""
+    path = REPO_ROOT / "data" / "outlier_caps.json"
+    if not path.exists():
+        raise SystemExit("data/outlier_caps.json is missing: run python src/preprocessing/outliers.py first")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def default_row(X: pd.DataFrame) -> dict:
     """One representative booking: median for numbers, most frequent for categories."""
     row = {}
@@ -71,15 +80,19 @@ def default_row(X: pd.DataFrame) -> dict:
 
 
 def regression_scores():
-    """The selected regression model's scores, read from the team's results table."""
+    """The selected regression model's scores, read from the team's results table.
+
+    The row is the one `src/regression/models.py::ranked_tuned` picks, which is the row
+    `src/regression/train.py` deploys: config.yaml's rule (lowest tuned MAE, with its tie-band),
+    not simply the lowest MAE row in the file, which can belong to a model the pipeline no
+    longer runs.
+    """
     path = REPO_ROOT / "outputs" / "results_regression.csv"
     if not path.exists():
         return {}, None
-    table = pd.read_csv(path)
-    tuned = table[table["stage"] == "tuned"].sort_values("mae")
-    if tuned.empty:
-        return {}, None
-    best = tuned.iloc[0]
+    from src.regression.models import ranked_tuned
+
+    best, _, _ = ranked_tuned()
     return (
         {"mae": float(best["mae"]), "rmse": float(best["rmse"]), "r2": float(best["r2"]),
          "cv": str(best["cv"])},
@@ -119,13 +132,13 @@ def parse_tasks(argv=None):
     parser = argparse.ArgumentParser(description="Fit and save the inference artifacts.")
     parser.add_argument(
         "--tasks",
-        default="regression,classification,clustering",
-        help="comma-separated subset of regression, classification, clustering "
+        default="regression,classification,clustering,dimred",
+        help="comma-separated subset of regression, classification, clustering, dimred "
              "(default: all three, which is what the application needs)",
     )
     args = parser.parse_args(argv)
     tasks = [task.strip() for task in args.tasks.split(",") if task.strip()]
-    unknown = [task for task in tasks if task not in ("regression", "classification", "clustering")]
+    unknown = [task for task in tasks if task not in ("regression", "classification", "clustering", "dimred")]
     if unknown:
         parser.error(f"unknown task(s): {', '.join(unknown)}")
     return tasks
@@ -139,6 +152,7 @@ def main(argv=None):
         path.parent.mkdir(parents=True, exist_ok=True)
 
     X, y_adr, y_cancel, dropped = load_supervised()
+    caps = load_outlier_caps()
     print(f"training rows: {len(X):,} | input columns: {X.shape[1]}")
     print(f"dropped as post-booking: {dropped}")
 
@@ -201,18 +215,19 @@ def main(argv=None):
         "input_columns": list(X.columns),
         "dropped_as_post_booking": dropped,
         "cancel_threshold": CANCEL_THRESHOLD,
+        "outlier_caps": {column: caps[column] for column in caps if column in X.columns},
         "adr_clip": float(adr_cap()[0]),
-        "artifact_paths": {kind: str(path.relative_to(REPO_ROOT)) for kind, path in paths.items()},
+        "artifact_paths": {kind: path.relative_to(REPO_ROOT).as_posix() for kind, path in paths.items()},
         "models": {
             "adr": {
-                "artifact": str(paths["regression"].relative_to(REPO_ROOT)),
+                "artifact": paths["regression"].relative_to(REPO_ROOT).as_posix(),
                 "description": regression_source,
                 "selected_model": selected_regression,
                 "cv": adr_scores.get("cv", "chronological 5-fold on the training set"),
                 "scores": {k: adr_scores[k] for k in ("mae", "rmse", "r2") if k in adr_scores},
             },
             "cancel": {
-                "artifact": str(paths["classification"].relative_to(REPO_ROOT)),
+                "artifact": paths["classification"].relative_to(REPO_ROOT).as_posix(),
                 "description": classification_source,
                 "selected_model": selected_classification,
                 "cv": cancel_scores.get("cv", "chronological 5-fold (booking date)"),
@@ -221,7 +236,7 @@ def main(argv=None):
                     "average_precision", "confusion_matrix") if k in cancel_scores},
             },
             "segmenter": {
-                "artifact": str(paths["clustering"].relative_to(REPO_ROOT)),
+                "artifact": paths["clustering"].relative_to(REPO_ROOT).as_posix(),
                 "description": f"KMeans k = {FINAL_K} on the five booking-time clustering inputs, ADR clipped at the training 99th percentile",
                 "training_rows": int(len(X_segments)) if "clustering" in tasks else 0,
                 "cluster_sizes": sizes.tolist(),
@@ -236,6 +251,12 @@ def main(argv=None):
         "elapsed_seconds": round(time.time() - started, 1),
     }
     (REPO_ROOT / "artifacts" / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    if "dimred" in tasks:
+        print("\n=== python src/features/dimred_artifacts.py ===", flush=True)
+        completed = subprocess.run([sys.executable, str(REPO_ROOT / "src" / "features" / "dimred_artifacts.py")],
+                                   cwd=REPO_ROOT)
+        if completed.returncode != 0:
+            raise SystemExit("src/features/dimred_artifacts.py failed")
     print(f"\nsaved defaults.json and metadata.json in {REPO_ROOT / 'artifacts'}")
     print(f"elapsed {metadata['elapsed_seconds']} s")
 

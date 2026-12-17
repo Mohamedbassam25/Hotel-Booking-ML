@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 __pycache__/
 *.pkl
 data/H2_clean.csv
@@ -12,3 +12,6 @@ data/y_adr_test.csv
 artifacts/*.json
 !artifacts/metadata.json
 !artifacts/defaults.json
+data/outlier_caps.json
+.pytest_cache/
+!artifacts/dimred_metadata.json

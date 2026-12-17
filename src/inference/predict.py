@@ -7,17 +7,22 @@ probability and the cluster the booking falls into.
 
 A booking is given with human fields, not with the 25 model columns:
 
-    LeadTime, ArrivalDateMonth, ArrivalDateYear, ArrivalDateWeekNumber,
-    ArrivalDateDayOfMonth, StaysInWeekendNights, StaysInWeekNights, Adults,
+    LeadTime, ArrivalDateMonth, ArrivalDateYear, ArrivalDateDayOfMonth,
+    StaysInWeekendNights, StaysInWeekNights, Adults,
     Children, Babies, Meal, MarketSegment, DistributionChannel, IsRepeatedGuest,
     PreviousCancellations, PreviousBookingsNotCanceled, ReservedRoomType,
     CustomerType, RequiredCarParkingSpaces, TotalOfSpecialRequests,
     CountryGroup, HasAgent
 
 or with an arrival date instead of the three calendar fields, in which case the
-calendar fields and ArrivalMonth are derived from it. TotalNights, TotalGuests
-and IsFamily are always derived, never typed, so a single sample cannot
-contradict itself.
+calendar fields are derived from it. ArrivalDateWeekNumber (the H2 file's own
+Sunday-start rule), ArrivalMonth, TotalNights, TotalGuests and IsFamily are always
+derived, never typed, so a single sample cannot contradict itself.
+
+The row is then clipped at the same training 99th-percentile caps that
+src/preprocessing/outliers.py applied to X_train (saved in artifacts/metadata.json),
+after the derived columns are built, in the same order as the training data.
+The allowed category values are read from the fitted one-hot encoder.
 """
 
 import json
@@ -51,7 +56,7 @@ DISTRIBUTION_CHANNELS = ["TA/TO", "Direct", "Corporate", "GDS", "Undefined"]
 MEALS = ["BB", "SC", "HB", "FB"]
 CUSTOMER_TYPES = ["Transient", "Transient-Party", "Contract", "Group"]
 ROOM_TYPES = ["A", "B", "C", "D", "E", "F", "G"]
-COUNTRY_GROUPS = ["PRT", "GBR", "FRA", "ESP", "DEU", "ITA", "IRL", "BEL", "BRA",
+COUNTRY_GROUPS = ["PRT", "FRA", "DEU", "GBR", "ESP", "ITA", "BEL", "BRA", "USA",
                   "NLD", "Other"]
 MONTH_NUMBERS = {name: number for number, name in enumerate(
     ["January", "February", "March", "April", "May", "June", "July", "August",
@@ -141,6 +146,56 @@ def input_columns() -> list:
     return columns
 
 
+def arrival_week_number(day: date) -> int:
+    """The week number the H2 file uses: weeks start on Sunday and week 1 holds 1 January.
+
+    This rule reproduces ArrivalDateWeekNumber on all 79,330 rows of data/H2.csv
+    (src/preprocessing/audit.py checks it). ISO weeks differ on most rows, for example
+    16 June 2016 is week 25 in the data and ISO week 24.
+    """
+    sunday_offset = (date(day.year, 1, 1).weekday() + 1) % 7
+    return (day.timetuple().tm_yday - 1 + sunday_offset) // 7 + 1
+
+
+def choice_fields() -> dict:
+    """The allowed value of every category field, read from the fitted one-hot encoder.
+
+    The lists in CHOICE_FIELDS are the fallback and the display order; a value is only
+    offered when the saved classifier actually saw it during training.
+    """
+    try:
+        pre = load_artifacts()["cancel"]["pre"]
+        columns = pre.transformers_[1][2]
+        categories = pre.named_transformers_["cat"]["onehot"].categories_
+    except (BookingError, KeyError, AttributeError, IndexError):
+        return dict(CHOICE_FIELDS)
+    fitted = {column: [str(value) for value in values] for column, values in zip(columns, categories)}
+    fields = {}
+    for name, fallback in CHOICE_FIELDS.items():
+        seen = fitted.get(name)
+        if not seen:
+            fields[name] = list(fallback)
+            continue
+        ordered = [value for value in fallback if value in seen]
+        fields[name] = ordered + [value for value in seen if value not in ordered]
+    return fields
+
+
+def outlier_caps() -> dict:
+    """The training 99th-percentile caps from outliers.py, as saved in artifacts/metadata.json."""
+    return {name: float(limit) for name, limit in load_artifacts()["metadata"].get("outlier_caps", {}).items()}
+
+
+def apply_caps(row: dict) -> list:
+    """Clip a model row at the training caps, exactly as outliers.py clipped X_train. Returns the clipped names."""
+    clipped = []
+    for name, limit in outlier_caps().items():
+        if name in row and row[name] > limit:
+            row[name] = int(limit) if isinstance(row[name], (int, np.integer)) and float(limit).is_integer() else limit
+            clipped.append(name)
+    return clipped
+
+
 DEFAULT_ARRIVAL = "2016-06-16"
 
 
@@ -158,7 +213,7 @@ def default_booking() -> dict:
     parsed = date.fromisoformat(DEFAULT_ARRIVAL)
     defaults["ArrivalDate"] = DEFAULT_ARRIVAL
     defaults["ArrivalDateYear"] = parsed.year
-    defaults["ArrivalDateWeekNumber"] = parsed.isocalendar()[1]
+    defaults["ArrivalDateWeekNumber"] = arrival_week_number(parsed)
     defaults["ArrivalDateDayOfMonth"] = parsed.day
     defaults["ArrivalDateMonth"] = list(MONTH_NUMBERS)[parsed.month - 1]
     return defaults
@@ -200,7 +255,7 @@ def validate(booking: dict) -> dict:
             continue
         clean[name] = number
 
-    for name, allowed in CHOICE_FIELDS.items():
+    for name, allowed in choice_fields().items():
         value = clean.get(name)
         if value in (None, ""):
             problems.append(f"{name} is required")
@@ -209,36 +264,33 @@ def validate(booking: dict) -> dict:
         else:
             clean[name] = value
 
-    calendar = ["ArrivalDateYear", "ArrivalDateWeekNumber", "ArrivalDateDayOfMonth", "ArrivalDateMonth"]
-    has_date = bool(clean.get("ArrivalDate"))
-    if has_date:
+    calendar = ["ArrivalDateYear", "ArrivalDateMonth", "ArrivalDateDayOfMonth"]
+    parsed = None
+    if clean.get("ArrivalDate"):
         try:
             parsed = date.fromisoformat(str(clean["ArrivalDate"]))
         except ValueError:
             problems.append(f"ArrivalDate must look like 2016-08-14, got {clean['ArrivalDate']!r}")
-            parsed = None
-        if parsed is not None:
-            clean["ArrivalDateYear"] = parsed.year
-            clean["ArrivalDateWeekNumber"] = parsed.isocalendar()[1]
-            clean["ArrivalDateDayOfMonth"] = parsed.day
-            clean["ArrivalDateMonth"] = list(MONTH_NUMBERS)[parsed.month - 1]
-    elif not all(clean.get(field) not in (None, "") for field in calendar):
-        problems.append("give either ArrivalDate (2016-08-14) or the four ArrivalDate* fields")
+    elif all(clean.get(field) not in (None, "") for field in calendar):
+        if clean["ArrivalDateMonth"] not in MONTH_NUMBERS:
+            problems.append(f"ArrivalDateMonth must be a month name, got {clean['ArrivalDateMonth']!r}")
+        else:
+            try:
+                parsed = date(_coerce_int("ArrivalDateYear", clean["ArrivalDateYear"]),
+                              MONTH_NUMBERS[clean["ArrivalDateMonth"]],
+                              _coerce_int("ArrivalDateDayOfMonth", clean["ArrivalDateDayOfMonth"]))
+            except (BookingError, ValueError) as error:
+                problems.append(f"the arrival date is not a real date: {error}")
+    else:
+        problems.append("give either ArrivalDate (2016-08-14) or ArrivalDateYear, ArrivalDateMonth and ArrivalDateDayOfMonth")
 
-    if clean.get("ArrivalDateMonth") not in MONTH_NUMBERS:
-        problems.append(f"ArrivalDateMonth must be a month name, got {clean.get('ArrivalDateMonth')!r}")
-    for name, low, high in [("ArrivalDateYear", 2015, 2018), ("ArrivalDateWeekNumber", 1, 53),
-                            ("ArrivalDateDayOfMonth", 1, 31)]:
-        if clean.get(name) in (None, ""):
-            continue
-        try:
-            number = _coerce_int(name, clean[name])
-        except BookingError as error:
-            problems.append(str(error))
-            continue
-        if not low <= number <= high:
-            problems.append(f"{name} must be between {low} and {high}, got {number}")
-        clean[name] = number
+    if parsed is not None:
+        if not 2015 <= parsed.year <= 2018:
+            problems.append(f"ArrivalDate year must be between 2015 and 2018, got {parsed.year}")
+        clean["ArrivalDateYear"] = parsed.year
+        clean["ArrivalDateMonth"] = list(MONTH_NUMBERS)[parsed.month - 1]
+        clean["ArrivalDateDayOfMonth"] = parsed.day
+        clean["ArrivalDateWeekNumber"] = arrival_week_number(parsed)
 
     if problems:
         raise BookingError("this booking cannot be scored:\n  - " + "\n  - ".join(problems))
@@ -253,6 +305,7 @@ def build_row(booking: dict) -> pd.DataFrame:
     row["TotalGuests"] = clean["Adults"] + clean["Children"] + clean["Babies"]
     row["IsFamily"] = int((clean["Children"] + clean["Babies"]) > 0)
     row["ArrivalMonth"] = MONTH_NUMBERS[clean["ArrivalDateMonth"]]
+    clipped = apply_caps(row)
     if row["TotalNights"] < 1:
         raise BookingError("this booking cannot be scored:\n  - a booking needs at least one night "
                            "(StaysInWeekendNights + StaysInWeekNights must be at least 1)")
@@ -263,7 +316,9 @@ def build_row(booking: dict) -> pd.DataFrame:
     missing = [column for column in columns if column not in row]
     if missing:
         raise BookingError("the artifacts expect columns this booking does not have: " + ", ".join(missing))
-    return pd.DataFrame([{column: row[column] for column in columns}])
+    frame = pd.DataFrame([{column: row[column] for column in columns}])
+    frame.attrs["clipped"] = clipped
+    return frame
 
 
 def predict_adr(booking: dict) -> dict:
@@ -274,6 +329,7 @@ def predict_adr(booking: dict) -> dict:
     scores = adr_model.get("scores", {})
     return {
         "adr": round(value, 2),
+        "clipped_inputs": frame.attrs.get("clipped", []),
         "model": adr_model.get("selected_model") or "regression model",
         "mae": scores.get("mae"),
         "rmse": scores.get("rmse"),
@@ -309,8 +365,9 @@ def segment_frame(booking: dict, adr: float) -> pd.DataFrame:
     """The five clustering inputs for one booking, with ADR clipped as the segmenter was fitted."""
     clean = validate(booking)
     clip = float(load_artifacts()["metadata"].get("adr_clip", 238.07))
+    lead_time = min(float(clean["LeadTime"]), outlier_caps().get("LeadTime", float("inf")))
     return pd.DataFrame([{
-        "LeadTime": clean["LeadTime"],
+        "LeadTime": lead_time,
         "TotalNights": clean["StaysInWeekendNights"] + clean["StaysInWeekNights"],
         "TotalGuests": clean["Adults"] + clean["Children"] + clean["Babies"],
         "ADR": min(float(adr), clip),
