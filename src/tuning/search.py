@@ -51,6 +51,31 @@ def _chronological_folds(booking_dates, n_rows, n_splits):
     ]
 
 
+def search_record(task, model_name, param_distributions, scoring, n_iter, config, n_rows, n_folds):
+    """What was searched and how, saved beside the results so every tuning file explains itself."""
+    grid_size = 1
+    for values in param_distributions.values():
+        grid_size *= len(values)
+    selection = config["tasks"][task]["selection"]
+    record = {
+        "task": task,
+        "model": model_name,
+        "method": "RandomizedSearchCV",
+        "search_space": {key: list(values) for key, values in param_distributions.items()},
+        "settings_in_space": grid_size,
+        "settings_tried": min(n_iter, grid_size),
+        "scoring": scoring if isinstance(scoring, str) else getattr(scoring, "__name__", str(scoring)),
+        "selection_metric": selection["metric"],
+        "selection_direction": selection["direction"],
+        "cv": f"chronological {n_folds}-fold on booking date (TimeSeriesSplit over booking days)",
+        "training_rows": int(n_rows),
+        "seed": config["seed"],
+    }
+    if record["scoring"] == "neg_mean_absolute_error":
+        record["note"] = "scores are negative MAE: the best score is the one closest to zero"
+    return record
+
+
 def silhouette_scorer(estimator, X, y=None):
     labels = estimator.predict(X)
     if not 2 <= len(np.unique(labels)) < len(labels):
@@ -105,6 +130,8 @@ def run_search(
     search.fit(X_train, y_train)
 
     results = _json_value({
+        "search": search_record(task, model_name, param_distributions, scoring, n_iter,
+                                config, n_rows, len(folds)),
         "best_params_": search.best_params_,
         "best_score_": search.best_score_,
         "cv_results_": search.cv_results_,
@@ -140,6 +167,13 @@ def _training_booking_dates(features_path, X_train, seed):
 
 
 def main():
+    """A self-check of run_search that never touches outputs/tuning.
+
+    It runs a two-setting LinearRegression search on the real training split and
+    writes its JSON to a temporary folder, so the team's tuning results in
+    outputs/tuning/ (written by src/regression/tune.py and src/classification/tune.py)
+    can never be overwritten by this demonstration.
+    """
     from src.preprocessing.pipeline import build_preprocessor
     from src.regression.baseline import POST_BOOKING_COLS
 
@@ -155,20 +189,23 @@ def main():
         ("pre", build_preprocessor(X_train)),
         ("model", LinearRegression()),
     ])
-    search = run_search(
-        model,
-        {"model__fit_intercept": [True, False]},
-        X_train,
-        y_train,
-        task="regression",
-        model_name="LinearRegression",
-        booking_dates=booking_dates,
-        n_iter=2,
-        config=config,
-    )
-    destination = Path(config["paths"]["outputs"]["tuning"]) / "regression_LinearRegression.json"
-    print(f"LinearRegression best CV score: {search.best_score_:.4f}")
-    print(f"Saved: {destination}")
+    with TemporaryDirectory() as scratch:
+        search = run_search(
+            model,
+            {"model__fit_intercept": [True, False]},
+            X_train,
+            y_train,
+            task="regression",
+            model_name="LinearRegression",
+            booking_dates=booking_dates,
+            n_iter=2,
+            output_dir=scratch,
+            config=config,
+        )
+        saved = json.loads((Path(scratch) / "regression_LinearRegression.json").read_text(encoding="utf-8"))
+    print(f"self-check: LinearRegression best CV score {search.best_score_:.4f} (negative MAE)")
+    print(f"self-check: {saved['search']['settings_tried']} settings, {saved['search']['cv']}")
+    print("outputs/tuning/ was not touched; the real searches are run by the tune.py scripts")
 
 
 if __name__ == "__main__":
