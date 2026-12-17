@@ -19,8 +19,9 @@ deploy. For K-Means, silhouette is best at k = 2
 number of clusters comes from the inertia drop instead: 19.3% going from k = 2 to k = 3, 11.7% to
 k = 4, 10.7% to k = 5, 9.7% to k = 6, and k = 7 and above break the 1% rule. The deployed model is
 K-Means with k = 5 fitted on all 40,852 rows, and its smallest cluster is still 7.35% of the data.
-Ward with k = 2 has the best silhouette in the table, but two clusters just split the data in half
-and there is nothing to describe, so it is reported and not used.
+Ward with k = 2 has the highest silhouette on the 5,000-row sample, but two clusters just split the
+data in half and there is nothing to describe, so it is reported and not used. Section 5.2 compares
+all three algorithms on identical rows.
 
 ## 1. Selected columns
 
@@ -67,8 +68,9 @@ columns = 12 features.
 
 Agglomerative clustering runs on the same 5,000-row evaluation sample (seed 42). Full
 agglomerative clustering on 40,852 rows would need a 40,852 x 40,852 distance matrix, so
-the sample is the documented representative-subset strategy the brief allows, and every
-algorithm is scored on identical rows.
+the sample is the documented representative-subset strategy the brief allows, and
+agglomerative clustering and GMM are scored on identical rows (K-Means is scored on all
+40,852 training rows).
 
 Search space: linkage in {ward, complete, average} x k in 2..10, 27 configurations.
 Optimization metric: silhouette, with Davies-Bouldin reported alongside and the same
@@ -146,6 +148,7 @@ deployed model is the one in `artifacts/kmeans.joblib` and `artifacts/metadata.j
 | Command (run from the repository root) | Writes |
 | --- | --- |
 | `python src/clustering/baseline.py` | `outputs/clustering_kmeans_search.csv` and `outputs/figures/clusters_elbow.png` |
+| `python src/clustering/kmeans_sample_check.py` | `outputs/clustering_kmeans_sample_check.csv`, K-Means on the common 5,000-row sample |
 | `python src/clustering/compare.py` | `outputs/results_clustering.csv`, the six rows in the shared results schema |
 | `python src/evaluation/compare_clustering.py` | `outputs/comparison_clustering.csv` and `outputs/comparison_clustering.md` with the delta columns |
 | `python src/clustering/clusters_profile.py` | `outputs/clusters_profile.csv` |
@@ -199,18 +202,25 @@ What the table says:
   bookings. They are rejected by the same 1% rule that was applied to every other configuration.
   A score that high on this data means the algorithm isolated an outlier, not that it found
   segments.
-- **The three algorithms land close together on this feature space.** GMM at 0.2611 is level
-  with K-Means at 0.2588 and below ward at 0.2702, so no algorithm separates the data clearly
-  better than the others; the gap between them is smaller than the gap each one closes against
-  its own baseline. GMM reaches that score with three components and spherical covariance, the
-  simplest shape in its search space.
+- **The K-Means rows and the other four rows are scored on different rows.** K-Means is scored
+  on all 40,852 training rows, ward and GMM on the 5,000-row sample, so their silhouettes are
+  not directly comparable. `src/clustering/kmeans_sample_check.py` therefore also fits and
+  scores K-Means on the same 5,000-row sample with the same preprocessing and metrics
+  (`outputs/clustering_kmeans_sample_check.csv`): its best eligible setting is again k = 2, at
+  0.2614 (k = 5: 0.2290, against 0.2329 on all rows).
+- **On identical rows the three algorithms land close together.** On the 5,000-row sample:
+  ward k = 2 at 0.2702, K-Means k = 2 at 0.2614, GMM spherical with 3 components at 0.2611.
+  The spread is 0.009, smaller than the gap each one closes against its own baseline, so no
+  algorithm separates this feature space clearly better than the others. GMM reaches its score
+  with the simplest covariance shape in its search space.
 - **BIC does not agree with silhouette, and is reported only as a second view.** Its lowest
   value is diagonal covariance with 8 components (-379,165.4), a configuration whose smallest
   cluster holds 0.80% of the sample and is therefore ineligible. BIC keeps improving as
   components are added, so it is never used to select.
-- **The head-to-head winner is ward with k = 2 at 0.2702**, and it is reported as such. It is
-  not the configuration we deploy, for the reason in the model-selection paragraph at the top of
-  these notes: two clusters split the data in half and there is nothing to describe.
+- **No winner is declared on silhouette.** Ward with k = 2 is the highest number on the common
+  sample, but by less than 0.01, and every algorithm's best is a two- or three-cluster split
+  that leaves little to describe. The deployed configuration is chosen on interpretability and
+  the inertia elbow instead, as the model-selection paragraph at the top of these notes explains.
 
 The deployed model is K-Means with k = 5 fitted on all 40,852 training rows. Its own fit, as
 `src/clustering/baseline.py` prints it: silhouette 0.2329, Davies-Bouldin 1.3741, smallest cluster 7.35% of the
@@ -276,4 +286,50 @@ booking, with the five cluster centroids marked on top of them and cluster sizes
   clusters differ in their means, not in hard boundaries, so a booking near a boundary can sit
   on either side. That is expected for booking attributes and is why the segments are described
   by their means rather than by the exact membership of any single booking.
+
+## 6. Held-out check of the deployed segmentation
+
+The clustering never uses the test split to choose anything. After the supervised models were
+fixed, `src/evaluation/final_test.py` assigned the 10,214 locked test bookings to the five
+deployed clusters (ADR clipped at the training 99th percentile, 238.07, and `LeadTime` at the
+training cap of 336 days, exactly as the training rows were prepared) and scored them:
+
+| Rows | Silhouette | Davies-Bouldin | Cluster 0 | Cluster 1 | Cluster 2 | Cluster 3 | Cluster 4 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Training, 40,852 | 0.2329 | 1.3741 | 17.9% | 14.6% | 44.8% | 7.3% | 15.3% |
+| Test, 10,214 | 0.2304 | 1.3754 | 17.8% | 14.9% | 44.3% | 7.3% | 15.7% |
+
+The two quality scores and every cluster share move by less than one percentage point on
+bookings the model never saw, so the five segments are a stable property of the data and not
+of the training sample. The numbers are in `outputs/final_test_results.csv`.
+
+## 7. The application
+
+`src/app/app.py` is the Streamlit interface (`python main.py app`). It reads only files the
+pipeline already wrote and never refits on a prediction.
+
+| Page | What it shows | Files it reads |
+| --- | --- | --- |
+| Overview | the pipeline, the prediction point, the selected models with CV and test scores, the team | `artifacts/metadata.json`, `outputs/final_test_results.csv` |
+| Dataset and EDA | raw-file checks, the row funnel from 79,330 to 40,852 / 10,214, segment charts, EDA figures | `data/H2.csv`, `data/H2_features.csv` when generated, `outputs/figures/` |
+| Leakage audit | every excluded column and why, fold-level fitting, the locked test split, a button that runs `audit.py` | `src/preprocessing/audit.py` |
+| Model comparison | baseline vs tuned charts for all three tasks, original vs PCA vs LDA, K-Means on the common sample | `outputs/results_*.csv`, `outputs/comparison_*.csv`, `outputs/clustering_kmeans_sample_check.csv` |
+| Tuning results | search space, best settings and every setting tried, the clustering searches | `outputs/tuning/*.json`, `outputs/clustering_*_search.csv` |
+| Score a booking | a form with five example bookings; ADR, cancellation probability and segment | `artifacts/*.joblib`, `outputs/clusters_profile.csv` |
+| Customer segments | the five segments, their profiles, the held-out check, PCA and elbow figures | `outputs/clusters_profile.csv`, `outputs/results_clustering.csv` |
+| Selected models and test | CV vs test for both models, test confusion matrix, why the scores differ | `outputs/final_test_results.csv`, `outputs/split_gap.csv` |
+| Artifacts and commands | model, PCA and LDA files with their timestamp, CLI commands, a guarded refit button | `artifacts/` |
+
+Reliability rules the application follows:
+
+- The category lists in the form come from the fitted one-hot encoder, so the form can only
+  offer values the models saw in training.
+- A missing file produces a message naming the command that creates it, never a crash, so the
+  app opens on a fresh clone.
+- The sidebar warns when `outputs/final_test_results.csv` belongs to an older build of the
+  artifacts.
+- With no fitted models (a fresh submission ZIP) every page still opens; the sidebar and the
+  booking page say which command fits them, instead of failing.
+- `tests/test_app.py` opens every page with Streamlit's `AppTest` and submits every example
+  booking; the example test skips when `artifacts/` holds no fitted models.
 

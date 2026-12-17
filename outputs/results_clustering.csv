@@ -1,6 +1,6 @@
 task,model,stage,cv,silhouette,davies_bouldin,min_share_pct,eligible,k,fit_seconds,params
-clustering,KMeans,baseline,"all 40,852 training rows, seed 42",0.2329,1.3741,7.35,True,5,0.4,"{""configuration"": ""k = 5"", ""k"": 5}"
-clustering,KMeans,tuned,"all 40,852 training rows, seed 42",0.2588,1.5337,23.59,True,2,0.3,"{""configuration"": ""k = 2"", ""k"": 2}"
+clustering,KMeans,baseline,"all 40,852 training rows, seed 42",0.2329,1.3741,7.35,True,5,0.33,"{""configuration"": ""k = 5"", ""k"": 5}"
+clustering,KMeans,tuned,"all 40,852 training rows, seed 42",0.2588,1.5337,23.59,True,2,0.26,"{""configuration"": ""k = 2"", ""k"": 2}"
 clustering,AgglomerativeClustering,baseline,"5,000-row common evaluation sample, seed 42",0.1825,1.4426,5.46,True,5,2.58,"{""configuration"": ""ward, k = 5"", ""k"": 5}"
 clustering,AgglomerativeClustering,tuned,"5,000-row common evaluation sample, seed 42",0.2702,1.3992,17.48,True,2,2.13,"{""configuration"": ""ward, k = 2"", ""k"": 2}"
 clustering,GaussianMixture,baseline,"5,000-row common evaluation sample, seed 42",0.1222,1.7914,0.5,False,5,0.2,"{""configuration"": ""full covariance, 5 components"", ""k"": 5}"
