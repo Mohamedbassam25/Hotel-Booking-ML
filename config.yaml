@@ -30,15 +30,27 @@ tasks:
       - LinearRegression
       - DecisionTreeRegressor
       - RandomForestRegressor
+      - XGBRegressor
     selection:
       metric: mae
       direction: minimize
       scoring: neg_mean_absolute_error
+      # A 5-fold CV cannot separate two models whose tuned MAE differs by less than
+      # tie_band, so the models inside that band are treated as tied and tie_metric
+      # (RMSE, lower is better) decides. tie_band_pct is the same tolerance as a
+      # percentage of the best tie_metric value; inside it, the model that trains
+      # deterministically at its documented settings wins (see selected_model in
+      # src/regression/models.py).
+      tie_band: 0.05
+      tie_metric: rmse
+      tie_band_pct: 0.3
+      tie_prefer_deterministic: true
   classification:
     models:
       - LogisticRegression
       - DecisionTreeClassifier
       - RandomForestClassifier
+      - XGBClassifier
     selection:
       metric: f1
       direction: maximize
