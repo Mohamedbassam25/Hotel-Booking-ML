@@ -11,8 +11,9 @@
 - 5 chronological folds on booking date, seed 42, out-of-fold predictions, metrics from `src/evaluation/metrics.py`.
 
 ## 3. Number of retained components
-- PCA on the preprocessed training matrix: **21 components keep 95% of the variance**. The cumulative curve is in `outputs/figures/pca_explained_variance.png`.
-- 21 is the smallest number of components that reaches 95%, so it keeps most of the variance while shrinking the preprocessed matrix to 21 dimensions.
+- PCA on the preprocessed training matrix that the models actually receive (25 input columns, 58 columns after one-hot encoding): **21 components keep 95.3% of the variance**. The cumulative curve is in `outputs/figures/pca_explained_variance.png`.
+- 21 is the smallest number of components that reaches 95%, so it keeps most of the variance while shrinking the 58 preprocessed columns to 21 dimensions.
+- Correction made in the final review: `dimred.py` used to fit this curve on all 26 columns of `X_train.csv`, including the post-booking `DaysInWaitingList` that no model uses, and on that wider matrix 22 components are needed for 95%. It now drops the post-booking columns first, like every model, so the figure and the 21 components used in `dimred_compare.py` describe the same matrix. The comparison table below was already computed on the 25 model columns and does not change.
 - LDA is limited to `n_classes - 1 = 1` component, because the cancellation target has two classes.
 
 ## 4. Results (out-of-fold, training set only)
@@ -35,3 +36,21 @@ row is the same model that sits in `outputs/results_classification.csv`.
 - **LDA is the better of the two compressions for the linear model, and it still does not beat the original space on f1 or roc_auc** (0.5662 vs 0.5705 and 0.7488 vs 0.7537), so it is reported as an experiment and not used in the final model. It does beat the original on recall (0.7018 vs 0.6936) and average precision (0.5742 vs 0.5680), which is expected: LDA is supervised, so its single component is chosen to separate the two classes, and that buys recall at the cost of precision (0.4745 vs 0.4845).
 - **RandomForest is the stronger model in the original space, on every metric.** Under PCA the two are close and the ranking depends on the metric: the forest keeps accuracy, precision, roc_auc and average_precision, while the linear model keeps f1 and recall.
 - This table covers one linear and one tree-based model on original features and PCA, plus LDA for the linear model, which satisfies the requirement of comparing at least two supervised models with and without PCA and of comparing original, PCA and LDA for at least one classifier. More models would be added to `RUNS` in `dimred_compare.py` and the table rerun.
+
+## 6. Saved PCA and LDA artifacts
+
+The brief asks for every fitted dimensionality-reduction object to be stored, so
+`python src/features/dimred_artifacts.py` fits each one once on the 40,852 training rows,
+inside the same Pipeline as the comparison, and saves it (`fit_artifacts.py` runs it too):
+
+| File | Contents |
+|---|---|
+| `artifacts/pca.joblib` | `build_preprocessor` + `PCA(n_components=21)`; keeps 0.9529 of the variance of the 58 preprocessed columns |
+| `artifacts/lda.joblib` | `build_preprocessor` + `LinearDiscriminantAnalysis(n_components=1)`, fitted on `IsCanceled` |
+| `artifacts/dimred_metadata.json` | input columns, training rows, components, variance kept, when it was fitted |
+
+`joblib.load("artifacts/pca.joblib").transform(X)` turns booking rows with the 25 model columns
+into the 21 components; `lda.joblib` does the same for the single LDA axis. Neither is used by
+the deployed models, because neither beat the original features in section 4. The test files
+are not opened.
+
