@@ -1,5 +1,5 @@
 {
-  "fitted_at": "2026-12-15T01:10:06+0200",
+  "fitted_at": "2026-12-17T16:03:02+0200",
   "training_rows": 40852,
   "input_columns": [
     "LeadTime",
@@ -32,26 +32,33 @@
     "DaysInWaitingList"
   ],
   "cancel_threshold": 0.5,
+  "outlier_caps": {
+    "LeadTime": 336.0,
+    "StaysInWeekNights": 7.0,
+    "StaysInWeekendNights": 3.0,
+    "PreviousCancellations": 1.0,
+    "PreviousBookingsNotCanceled": 4.0
+  },
   "adr_clip": 238.07,
   "artifact_paths": {
-    "regression": "artifacts\\regression.joblib",
-    "classification": "artifacts\\classification.joblib",
-    "clustering": "artifacts\\kmeans.joblib"
+    "regression": "artifacts/regression.joblib",
+    "classification": "artifacts/classification.joblib",
+    "clustering": "artifacts/kmeans.joblib"
   },
   "models": {
     "adr": {
-      "artifact": "artifacts\\regression.joblib",
+      "artifact": "artifacts/regression.joblib",
       "description": "src/regression/train.py, the tuned model selected in outputs/results_regression.csv",
-      "selected_model": "RandomForestRegressor",
+      "selected_model": "XGBRegressor",
       "cv": "chronological 5-fold (booking date)",
       "scores": {
-        "mae": 18.621470123740945,
-        "rmse": 37.421113140348936,
-        "r2": 0.3903671607661243
+        "mae": 17.9052570419853,
+        "rmse": 38.20198169491931,
+        "r2": 0.3646592176632262
       }
     },
     "cancel": {
-      "artifact": "artifacts\\classification.joblib",
+      "artifact": "artifacts/classification.joblib",
       "description": "src/classification/train.py, the tuned model selected in outputs/results_classification.csv",
       "selected_model": "RandomForestClassifier",
       "cv": "chronological 5-fold (booking date)",
@@ -71,7 +78,7 @@
       }
     },
     "segmenter": {
-      "artifact": "artifacts\\kmeans.joblib",
+      "artifact": "artifacts/kmeans.joblib",
       "description": "KMeans k = 5 on the five booking-time clustering inputs, ADR clipped at the training 99th percentile",
       "training_rows": 40852,
       "cluster_sizes": [
@@ -95,5 +102,5 @@
     "pandas": "2.3.3",
     "numpy": "2.2.6"
   },
-  "elapsed_seconds": 27.2
+  "elapsed_seconds": 27.3
 }
