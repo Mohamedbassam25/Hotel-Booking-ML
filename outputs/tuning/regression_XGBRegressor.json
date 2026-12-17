@@ -1,0 +1,328 @@
+{
+  "search": {
+    "task": "regression",
+    "model": "XGBRegressor",
+    "method": "RandomizedSearchCV",
+    "search_space": {
+      "model__n_estimators": [
+        100,
+        200,
+        400
+      ],
+      "model__max_depth": [
+        3,
+        4,
+        6,
+        8
+      ],
+      "model__learning_rate": [
+        0.03,
+        0.05,
+        0.1
+      ],
+      "model__subsample": [
+        0.8,
+        1.0
+      ],
+      "model__min_child_weight": [
+        1,
+        5
+      ]
+    },
+    "settings_in_space": 144,
+    "settings_tried": 10,
+    "scoring": "neg_mean_absolute_error",
+    "selection_metric": "mae",
+    "selection_direction": "minimize",
+    "cv": "chronological 5-fold on booking date (TimeSeriesSplit over booking days)",
+    "training_rows": 40852,
+    "seed": 42,
+    "note": "scores are negative MAE: the best score is the one closest to zero"
+  },
+  "best_params_": {
+    "model__subsample": 0.8,
+    "model__n_estimators": 400,
+    "model__min_child_weight": 5,
+    "model__max_depth": 6,
+    "model__learning_rate": 0.05
+  },
+  "best_score_": -18.048130721637893,
+  "cv_results_": {
+    "mean_fit_time": [
+      0.3776520252227783,
+      0.2584665298461914,
+      0.9970438957214356,
+      0.22418560981750488,
+      0.3564631462097168,
+      0.2728391647338867,
+      0.43871636390686036,
+      0.7681857109069824,
+      0.2903458595275879,
+      0.2995171070098877
+    ],
+    "std_fit_time": [
+      0.21966218301829724,
+      0.15661039890121492,
+      0.5483749136341752,
+      0.13668763040129422,
+      0.2189725565703911,
+      0.17313518055838562,
+      0.22932989259254993,
+      0.4708172391082471,
+      0.17859483570633744,
+      0.1820173843920987
+    ],
+    "mean_score_time": [
+      0.027703475952148438,
+      0.02214493751525879,
+      0.057619237899780275,
+      0.020856857299804688,
+      0.023732566833496095,
+      0.022427797317504883,
+      0.03216195106506348,
+      0.04157066345214844,
+      0.025759363174438478,
+      0.026415157318115234
+    ],
+    "std_score_time": [
+      0.006387064561315781,
+      0.005129926648903572,
+      0.014254813231120128,
+      0.004898324952713393,
+      0.005673822851355419,
+      0.005242151871652906,
+      0.007299119629600926,
+      0.011310103945890628,
+      0.006447843770204974,
+      0.0059612233849904404
+    ],
+    "param_model__subsample": [
+      1.0,
+      1.0,
+      0.8,
+      1.0,
+      0.8,
+      0.8,
+      0.8,
+      1.0,
+      0.8,
+      0.8
+    ],
+    "param_model__n_estimators": [
+      200,
+      100,
+      400,
+      100,
+      200,
+      100,
+      100,
+      400,
+      100,
+      100
+    ],
+    "param_model__min_child_weight": [
+      5,
+      5,
+      5,
+      1,
+      5,
+      1,
+      1,
+      1,
+      5,
+      5
+    ],
+    "param_model__max_depth": [
+      4,
+      4,
+      6,
+      3,
+      3,
+      4,
+      8,
+      4,
+      4,
+      4
+    ],
+    "param_model__learning_rate": [
+      0.1,
+      0.03,
+      0.05,
+      0.1,
+      0.05,
+      0.03,
+      0.1,
+      0.05,
+      0.05,
+      0.03
+    ],
+    "params": [
+      {
+        "model__subsample": 1.0,
+        "model__n_estimators": 200,
+        "model__min_child_weight": 5,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.1
+      },
+      {
+        "model__subsample": 1.0,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 5,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.03
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 400,
+        "model__min_child_weight": 5,
+        "model__max_depth": 6,
+        "model__learning_rate": 0.05
+      },
+      {
+        "model__subsample": 1.0,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 1,
+        "model__max_depth": 3,
+        "model__learning_rate": 0.1
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 200,
+        "model__min_child_weight": 5,
+        "model__max_depth": 3,
+        "model__learning_rate": 0.05
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 1,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.03
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 1,
+        "model__max_depth": 8,
+        "model__learning_rate": 0.1
+      },
+      {
+        "model__subsample": 1.0,
+        "model__n_estimators": 400,
+        "model__min_child_weight": 1,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.05
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 5,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.05
+      },
+      {
+        "model__subsample": 0.8,
+        "model__n_estimators": 100,
+        "model__min_child_weight": 5,
+        "model__max_depth": 4,
+        "model__learning_rate": 0.03
+      }
+    ],
+    "split0_test_score": [
+      -18.614298551239926,
+      -19.356404882394607,
+      -17.535675590727163,
+      -18.17072453273044,
+      -17.64509637615581,
+      -19.200098434280044,
+      -17.981107923996003,
+      -18.114713183609414,
+      -18.34089636397721,
+      -19.05458935514183
+    ],
+    "split1_test_score": [
+      -19.396571698164156,
+      -23.61899674189389,
+      -19.18738737767113,
+      -20.914677892403795,
+      -20.916933084775117,
+      -23.488755149765527,
+      -20.042608735278144,
+      -19.6185869831086,
+      -22.26069988966083,
+      -23.526216287472725
+    ],
+    "split2_test_score": [
+      -17.397527697432174,
+      -19.951485143595207,
+      -17.67358555759392,
+      -18.02634045221109,
+      -18.1201984039655,
+      -19.69892423333519,
+      -17.10609699589298,
+      -17.31677691618296,
+      -18.658498878180563,
+      -19.711746223844045
+    ],
+    "split3_test_score": [
+      -15.19625266447232,
+      -17.73466835798396,
+      -16.498696923936585,
+      -16.13672785926592,
+      -15.882290716936204,
+      -17.72820331581636,
+      -15.807663242693293,
+      -15.233629703829187,
+      -16.57274074884127,
+      -17.661761614069196
+    ],
+    "split4_test_score": [
+      -20.291880394794056,
+      -30.72615869990115,
+      -19.34530815826065,
+      -24.583605755868405,
+      -24.63119521705822,
+      -30.85595741977339,
+      -19.339484594098213,
+      -20.61025823300508,
+      -26.424708854526592,
+      -30.715765207453646
+    ],
+    "mean_test_score": [
+      -18.179306201220527,
+      -22.27754276515376,
+      -18.048130721637893,
+      -19.56641529849593,
+      -19.43914275977817,
+      -22.194387710594103,
+      -18.055392298391727,
+      -18.17879300394705,
+      -20.45150894703729,
+      -22.134015737596286
+    ],
+    "std_test_score": [
+      1.7688249992618945,
+      4.642411193610472,
+      1.0755663126896247,
+      2.9350485953147354,
+      3.0577994067234044,
+      4.729441535304102,
+      1.520321534306531,
+      1.8658078510847689,
+      3.511885599498686,
+      4.7103282204553105
+    ],
+    "rank_test_score": [
+      4,
+      10,
+      1,
+      6,
+      5,
+      9,
+      2,
+      3,
+      7,
+      8
+    ]
+  }
+}
