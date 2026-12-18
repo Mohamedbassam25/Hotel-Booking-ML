@@ -175,11 +175,9 @@ which runs `streamlit run src/app/app.py`. Nine pages: Overview, Dataset and EDA
 | `outputs/clustering_kmeans_search.csv`, `clustering_hierarchical_search.csv`, `clustering_gmm_search.csv`, `clustering_kmeans_sample_check.csv` | the four clustering search scripts | every k and setting that was tried, with silhouette and Davies-Bouldin |
 | `outputs/tuning/<task>_<model>.json` | the two `tune.py` scripts | best score and best settings per model |
 | `outputs/clusters_profile.csv` | `clustering/clusters_profile.py` | size, share and means per segment |
-| `outputs/final_test_results.csv` | `evaluation/final_test.py` | one-time test scores, stamped with `artifacts_fitted_at` |
+| `outputs/final_test_results.csv` | `evaluation/final_test.py` | saved test scores for the deployed models, stamped with `artifacts_fitted_at` |
 | `outputs/split_gap.csv` | `evaluation/split_gap.py` | chronological versus shuffled CV for both tasks |
 | `outputs/figures/*.png` | `data/eda.py` (4), `regression/plots.py` (2), `classification/plots.py` (3), the clustering scripts (3), `features/dimred.py` (1) | 13 figures |
-
-The earlier final test runs are kept as `final_test_results_previous_build.csv`, `_rf_build.csv` and `_mlp_build.csv`. They are never used to choose a model, a setting or a threshold.
 
 ## Saved artifacts and what reads them
 
@@ -215,7 +213,7 @@ The model in each supervised artifact is the one `outputs/results_<task>.csv` se
 | `python main.py predict --task all` | scores one booking: `--template` prints the JSON shape, `--input booking.json` reads a saved one, and the rest of the flags set fields such as `--lead-time`, `--adults`, `--market-segment`; `--task segment` also takes `--adr` |
 | `python main.py fit-artifacts` | fits and saves everything in `artifacts/` |
 | `python main.py audit` | the leakage audit and its hard checks |
-| `python main.py final-test` | the one-time test result of the deployed artifacts |
+| `python main.py final-test` | the saved test result of the deployed artifacts |
 | `python main.py app` | the Streamlit interface |
 
 The figure scripts `src/regression/plots.py` and `src/classification/plots.py` are not part of any `main.py` subcommand. Run them directly, as in stages 2 and 3, after the tuning.
@@ -230,7 +228,7 @@ Listed in the order the pipeline runs.
 | Youssef Amr | regression | `Eng-Youssef-Amr-Abdelrahman` |
 | Youssef Elnaggar | classification | `Yousef-Elnaggar` |
 | Mohamed Fawzy | clustering, application | `hsjsbsbsbbsgg` <sub>Mohamed Fawzy user</sub> |
-| Ziad | evaluation, tuning, CLI, final test | `Zeyad-Ibrahem` |
+| Zeyad Magdy | evaluation, tuning, CLI, final test | `Zeyad-Ibrahem` |
 
 ## Submission
 
