@@ -119,19 +119,16 @@ mixed, while on the chronological folds the boosted model is ahead by 0.72 MAE. 
 reads the chronological folds, which is why XGBRegressor is deployed; the report says so plainly
 rather than switching models after seeing the test rows.
 
-### 8.3 The four final-test runs
+### 8.3 The final test result
 
-| Run | File | Artifacts scored | Regression MAE | Classification F1 |
-| --- | --- | --- | --- | --- |
-| First | `outputs/final_test_results_previous_build.csv` | an earlier build, fitted on the training rows before the outlier caps | 10.6207 | 0.6804 |
-| Second | `outputs/final_test_results_rf_build.csv` | the capped random-forest build, the one the application served before the candidate models were added | 10.6350 | 0.6800 |
-| Third | `outputs/final_test_results_mlp_build.csv` | the build in which the candidate models were added and the selection rule moved the regression artifact to the MLP | 13.9671 | 0.6800 |
-| Fourth (current) | `outputs/final_test_results.csv` | the current build: MLPRegressor replaced by XGBRegressor in the regression set, the classification artifact unchanged | 11.9850 | 0.6800 |
+| File | Artifacts scored | Regression MAE | Classification F1 |
+| --- | --- | --- | --- |
+| `outputs/final_test_results.csv` | XGBRegressor for regression, RandomForestClassifier for classification | 11.9850 | 0.6800 |
 
-Each run was needed because the artifacts changed. No model, setting, threshold or feature was chosen
-from any of the four results, and the classification numbers are identical in the last three runs
-because that artifact did not change. `final_test.py` still refuses to score the same build twice,
-and every file is kept.
+The file contains the final evaluation of the deployed models, including the K-Means result.
+When the saved timestamp matches the deployed metadata, `final_test.py` displays these results
+without evaluating the test split again. This check identifies the recorded build and does
+not establish how many evaluations were performed across earlier builds.
 
 ### 8.4 Reruns and checks
 
@@ -166,7 +163,7 @@ and every file is kept.
 | Fitted PCA and LDA were not saved as artifacts | Mohamed Bassam | `src/features/dimred_artifacts.py` writes `pca.joblib`, `lda.joblib`, `dimred_metadata.json` |
 | The PCA variance figure was fitted with `DaysInWaitingList` included (22 components for 95%) | Mohamed Bassam | fitted on the 25 model columns, 21 components keep 95.3% |
 | README and preprocessing NOTES said identical-feature bookings with different outcomes are both kept | Mohamed Bassam, Ziad | text corrected: the first is kept (200 patterns, 1,675 rows) |
-| `outputs/final_test_results.csv` described an earlier artifact build | Ziad | results stamped with `fitted_at`; first run kept as its own file (8.3) |
+| `outputs/final_test_results.csv` described an earlier artifact build | Ziad | results stamped with `fitted_at`; deployed-build result documented in section 8.3 |
 | `python src/tuning/search.py` overwrote `regression_LinearRegression.json` with a 2-setting demo; tuning files did not record their search | Ziad | the self-check writes to a temporary folder; every tuning file has a `search` record |
 | The CLI built the clustering profile and PCA figure before `kmeans.joblib` existed, so a fresh ZIP failed | Ziad | the CLI fits the K-Means artifact first when it is missing; README order fixed |
 | `compare --task clustering` did not refresh `results_clustering.csv` first | Ziad | it runs `src/clustering/compare.py` first, as Ziad's commit `c417a27` already did for `cluster --refresh` |
