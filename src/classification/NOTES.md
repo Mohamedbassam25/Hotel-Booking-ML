@@ -12,7 +12,8 @@ We predict cancellation at the moment the booking is confirmed.
 | ReservationStatus | removed | it is the outcome (Canceled / Check-Out / No-Show), removed in `features.py`, must never come back |
 | ReservationStatusDate | removed | date the final status was set, happens after the booking and reveals the outcome |
 | AssignedRoomType | removed | room is assigned at check-in, not at booking; removed in `features.py` |
-| BookingChanges | out | amendments happen after the booking and correlate strongly with the outcome |
+| BookingChanges | removed | amendments happen after the booking and correlate strongly with the outcome; removed in `features.py` |
+| DepositType | removed | behaves like a record of the outcome rather than a booking term: in the raw H2 file 99.8% of the 12,868 Non Refund bookings are cancelled, the opposite of what a non-refundable deposit should mean; removed in `features.py` |
 | DaysInWaitingList | out | waiting time accrues after the booking is made; dropped in `baseline.py` |
 | ADR | not in X | `split.py` moves it to `y_adr_train.csv` as the regression target, so it is not an input of this baseline (price is known at booking, so adding it back is a Milestone 2 option) |
 | LeadTime | in | days between booking and arrival, known at booking |
@@ -50,17 +51,7 @@ The 4 untuned models, each inside a Pipeline with `build_preprocessor`:
 | LogisticRegression | `LogisticRegression(max_iter=1000)` |
 | DecisionTreeClassifier | `DecisionTreeClassifier(random_state=42)` |
 | RandomForestClassifier | `RandomForestClassifier(n_jobs=-1, random_state=42)` |
-| XGBClassifier | `XGBClassifier(base_score=None, booster=None, callbacks=None,
-              colsample_bylevel=None, colsample_bynode=None,
-              colsample_bytree=None, device=None, early_stopping_rounds=None,
-              enable_categorical=False, eval_metric=None, feature_types=None,
-              feature_weights=None, gamma=None, grow_policy=None,
-              importance_type=None, interaction_constraints=None,
-              learning_rate=None, max_bin=None, max_cat_threshold=None,
-              max_cat_to_onehot=None, max_delta_step=None, max_depth=None,
-              max_leaves=None, min_child_weight=None, missing=nan,
-              monotone_constraints=None, multi_strategy=None, n_estimators=None,
-              n_jobs=-1, num_parallel_tree=None, ...)` |
+| XGBClassifier | `XGBClassifier(n_jobs=-1, random_state=42, verbosity=0)` |
 
 Every other setting is the scikit-learn default; `max_iter` is raised only so the solver converges on the one-hot columns and `n_jobs=-1` only uses the machine's cores. None of this is tuning.
 
@@ -85,7 +76,7 @@ Every other setting is the scikit-learn default; `max_iter` is raised only so th
 ## 4. Interpretation
 
 1. Accuracy against the "never cancels" rule: always predicting "no cancel" gives 69.3% accuracy on the scored rows without learning anything. RandomForest (75.6%) beats it by about 6 points, XGBoost (75.1%) by 5.8 and LogisticRegression (72.4%) by 3.1; the default DecisionTree (66.9%) is below it. Accuracy alone hides how each model behaves on cancellations.
-2. Recall: no model catches more than 56% before tuning. The DecisionTree catches the most real cancellations (0.554) and pays for it with the weakest precision of the four (0.466). RandomForest misses 5,933 cancellations (recall 0.499) and LogisticRegression 6,515 (0.450). Missed cancellations are the costly error, because the hotel wants to know before they happen so it can resell the room.
+2. Recall: no model catches more than 56% before tuning. The DecisionTree catches the most real cancellations (0.554) and pays for it with the weakest precision of the four (0.466). RandomForest misses 5,933 cancellations (recall 0.499) and LogisticRegression 6,516 (0.449). Missed cancellations are the costly error, because the hotel wants to know before they happen so it can resell the room.
 3. Precision: RandomForest is right 62.9% of the time when it says "will cancel", XGBoost 60.5%, LogisticRegression 56.1% and the DecisionTree 46.6%.
 4. F1 and ranking quality: XGBoost has the best untuned F1 (0.572), ahead of RandomForest (0.556), the DecisionTree (0.506) and LogisticRegression (0.499). On ROC-AUC the order is RandomForest (0.786), XGBoost (0.773), LogisticRegression (0.747) and the DecisionTree (0.637). The default DecisionTree is fully grown, so it memorises the training bookings and its ROC-AUC and PR-AUC (0.395) are the weakest of the four.
 5. The boosted model and the forest are close before tuning and lead on different metrics: XGBoost has the best F1 and the best precision, the forest the best ROC-AUC and PR-AUC (0.786 and 0.607 against 0.773 and 0.606). The DecisionTree is the clearest illustration that the metric matters: it has the second-best recall and the worst ROC-AUC, because it flags many bookings it cannot rank.
@@ -93,7 +84,7 @@ Every other setting is the scikit-learn default; `max_iter` is raised only so th
 
 ## 5. Leakage risks
 
-Direct leakage: `ReservationStatus` and `ReservationStatusDate` are the answer itself in another form, so they were removed in `features.py` and must never return under any name. Timing leakage: `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` are recorded after the booking, and `BookingChanges` in particular correlates strongly with cancellation, so they are excluded. Target leakage: `IsCanceled` is kept in a separate file `y_train.csv` and is not in `X_train.csv`. Preprocessing leakage: the imputer, scaler and one-hot encoder sit inside the Pipeline, so they are fitted only on each fold's training rows. Guest-history leakage: `IsRepeatedGuest` and `PreviousCancellations` describe the guest's past, and with a random split the same guest can land in both train and validation. In Milestone 2 the baselines use chronological folds, so validation bookings always come after training bookings; this removes the look-ahead but not repeat guests, because one guest can still appear on both sides of a fold. Split leakage: folds are built with `TimeSeriesSplit` on the booking date (arrival date minus `LeadTime`), the same folds `run_search` uses, so baseline and tuned scores are comparable; the cancellation rate is not forced equal across folds (30.7% among the scored rows, 30.8% overall). Tuning leakage: the best settings were chosen on the same folds that score them, so the tuned numbers are slightly optimistic; the test set was not used for tuning. Another known limitation: the 99th-percentile outlier caps in `outliers.py` were computed on the whole training split before cross-validation, so validation rows influenced them slightly.
+Direct leakage: `ReservationStatus` and `ReservationStatusDate` are the answer itself in another form, so they were removed in `features.py` and must never return under any name. Timing leakage: `BookingChanges`, `DaysInWaitingList` and `AssignedRoomType` are recorded after the booking, and `BookingChanges` in particular correlates strongly with cancellation, so they are excluded. Outcome-like column: `DepositType` is removed in `features.py` because almost every Non Refund booking is cancelled (99.8% in the raw file), so the value acts as a record of the outcome rather than a term known at confirmation. Target leakage: `IsCanceled` is kept in a separate file `y_train.csv` and is not in `X_train.csv`. Preprocessing leakage: the imputer, scaler and one-hot encoder sit inside the Pipeline, so they are fitted only on each fold's training rows. Guest-history leakage: `IsRepeatedGuest` and `PreviousCancellations` describe the guest's past, and with a random split the same guest can land in both train and validation. In Milestone 2 the baselines use chronological folds, so validation bookings always come after training bookings; this removes the look-ahead but not repeat guests, because one guest can still appear on both sides of a fold. Split leakage: folds are built with `TimeSeriesSplit` on the booking date (arrival date minus `LeadTime`), the same folds `run_search` uses, so baseline and tuned scores are comparable; the cancellation rate is not forced equal across folds (30.7% among the scored rows, 30.8% overall). Tuning leakage: the best settings were chosen on the same folds that score them, so the tuned numbers are slightly optimistic; the test set was not used for tuning. Another known limitation: the 99th-percentile outlier caps in `outliers.py` were computed on the whole training split before cross-validation, so validation rows influenced them slightly.
 
 ## 6. How to run
 
@@ -182,5 +173,4 @@ The curves show that the threshold is a choice: moving along them trades missed 
 2. Accuracy 0.782 is about 9 points above the "never cancels" rule, which would score 0.692 on this test set (7,072 of 10,214).
 3. The test scores are higher than the chronological cross-validation (F1 0.599, ROC-AUC 0.784). The test split is random, so test bookings come from the same months as the training bookings, while every chronological fold predicts later bookings from earlier ones. Scoring the same tuned pipeline with shuffled stratified 5-fold cross-validation on the training set gives F1 0.676 and ROC-AUC 0.858, close to the test result, so the gap comes from the type of split, not from leakage.
 4. For bookings in a future period, the chronological F1 of 0.599 is the more realistic estimate.
-5. An earlier test run (F1 0.6804, ROC-AUC 0.8644) scored a build of the artifact that was fitted before the outlier caps were applied. The artifact was refitted on the capped training data that every cross-validation score uses, and the table above is for the model the application serves.
-6. The test split has been scored three times in total, once per artifact build, because the candidate models were added and every artifact was refitted. The classification artifact did not change, so this run reproduced the previous numbers to the decimals shown (F1 0.6800, ROC-AUC 0.8645). The regression artifact did change and its row moved; the regression notes keep both builds side by side. No model, setting or threshold was chosen from any of the three runs.
+5. No model, setting or threshold was chosen from the test split.

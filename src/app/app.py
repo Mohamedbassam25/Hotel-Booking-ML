@@ -403,7 +403,7 @@ def page_tuning():
             spaces = {}
         left, middle, right = st.columns(3)
         score = payload.get("best_score_")
-        label = "Best mean CV MAE" if task == "regression" else "Best mean CV F1"
+        label = "Best mean fold MAE" if task == "regression" else "Best mean fold F1"
         shown = -score if (task == "regression" and score is not None) else score
         left.metric(label, f"{shown:.4f}" if shown is not None else "n/a", border=True)
         results = payload.get("cv_results_", {})

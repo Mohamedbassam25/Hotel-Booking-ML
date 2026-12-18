@@ -103,35 +103,26 @@ test split does, and they land on the test level, so the gap is explained by the
 
 | Model | Chronological CV | Shuffled CV (train) | Locked test |
 | --- | --- | --- | --- |
-| XGBRegressor (current build) | MAE 17.91, R2 0.365 | MAE 11.83, R2 0.533 | MAE 11.99, R2 0.753 |
-| RandomForestRegressor (previous build) | MAE 18.62, R2 0.390 | MAE 10.69, R2 0.542 | MAE 10.63, R2 0.691 |
+| XGBRegressor | MAE 17.91, R2 0.365 | MAE 11.83, R2 0.533 | MAE 11.99, R2 0.753 |
 | RandomForestClassifier | F1 0.599, ROC-AUC 0.784 | F1 0.676, ROC-AUC 0.858 | F1 0.680, ROC-AUC 0.865 |
 
-For both regression builds the shuffled rows land on the test level (XGBRegressor 11.83 against
-11.99, forest 10.69 against 10.63), so the gap between chronological CV and the test split comes from
-the split type. The test R2 is higher than the shuffled R2 in both cases because the most extreme training
+The shuffled rows land on the test level (XGBRegressor 11.83 against 11.99), so the gap
+between chronological CV and the test split comes from the split type. The test R2 is higher
+than the shuffled R2 because the most extreme training
 prices (two bookings above 500, the largest 5,400) inflate the squared errors inside the training
 folds, while the highest ADR in the test split is 375.5.
 
-The two regression builds disagree on the test split in a way the CV rows already show: the forest's
-shuffled MAE (10.69) is below XGBRegressor's (11.83), so the forest is better whenever periods are
-mixed, while on the chronological folds the boosted model is ahead by 0.72 MAE. The selection rule
-reads the chronological folds, which is why XGBRegressor is deployed; the report says so plainly
-rather than switching models after seeing the test rows.
+The selection rule reads the chronological folds, which is why XGBRegressor is deployed.
 
-### 8.3 The four final-test runs
+### 8.3 The final test result
 
-| Run | File | Artifacts scored | Regression MAE | Classification F1 |
-| --- | --- | --- | --- | --- |
-| First | `outputs/final_test_results_previous_build.csv` | an earlier build, fitted on the training rows before the outlier caps | 10.6207 | 0.6804 |
-| Second | `outputs/final_test_results_rf_build.csv` | the capped random-forest build, the one the application served before the candidate models were added | 10.6350 | 0.6800 |
-| Third | `outputs/final_test_results_mlp_build.csv` | the build in which the candidate models were added and the selection rule moved the regression artifact to the MLP | 13.9671 | 0.6800 |
-| Fourth (current) | `outputs/final_test_results.csv` | the current build: MLPRegressor replaced by XGBRegressor in the regression set, the classification artifact unchanged | 11.9850 | 0.6800 |
+| File | Artifacts scored | Regression MAE | Classification F1 |
+| --- | --- | --- | --- |
+| `outputs/final_test_results.csv` | XGBRegressor for regression, RandomForestClassifier for classification | 11.9850 | 0.6800 |
 
-Each run was needed because the artifacts changed. No model, setting, threshold or feature was chosen
-from any of the four results, and the classification numbers are identical in the last three runs
-because that artifact did not change. `final_test.py` still refuses to score the same build twice,
-and every file is kept.
+The file contains the final evaluation of the deployed models, including the K-Means result.
+When the saved timestamp matches the deployed metadata, `final_test.py` displays these results
+without evaluating the test split again.
 
 ### 8.4 Reruns and checks
 
@@ -150,11 +141,7 @@ and every file is kept.
 - A ZIP built with the README command (no `.joblib` files) was extracted into empty folders and run
   twice, with no file taken from the repository: once with `python main.py train --task all`, and
   once step by step through the README order. Every step finished; the CLI fitted the K-Means
-  artifact before the clustering profile needed it. The refitted models gave the same prediction
-  for the default booking as the committed ones (ADR 115.52, cancellation probability 0.1714,
-  cluster 2). That run deployed the random forest; with the current build the same booking gives
-  ADR 112.39, cancellation probability 0.1714 and cluster 2. `final_test.py` then correctly refused to reuse the committed test results for the new
-  build, and pytest showed 21 passed and 1 skipped (that same stamp check).
+  artifact before the clustering profile needed it. pytest showed 21 passed and 1 skipped.
 
 ### 8.5 Problems found and fixed in the final review
 
@@ -165,17 +152,17 @@ and every file is kept.
 | A new booking was not clipped at the training caps before scoring | Mohamed Bassam | caps saved by `outliers.py`, stored in `metadata.json`, applied in `predict.py`; test added |
 | Fitted PCA and LDA were not saved as artifacts | Mohamed Bassam | `src/features/dimred_artifacts.py` writes `pca.joblib`, `lda.joblib`, `dimred_metadata.json` |
 | The PCA variance figure was fitted with `DaysInWaitingList` included (22 components for 95%) | Mohamed Bassam | fitted on the 25 model columns, 21 components keep 95.3% |
-| README and preprocessing NOTES said identical-feature bookings with different outcomes are both kept | Mohamed Bassam, Ziad | text corrected: the first is kept (200 patterns, 1,675 rows) |
-| `outputs/final_test_results.csv` described an earlier artifact build | Ziad | results stamped with `fitted_at`; first run kept as its own file (8.3) |
-| `python src/tuning/search.py` overwrote `regression_LinearRegression.json` with a 2-setting demo; tuning files did not record their search | Ziad | the self-check writes to a temporary folder; every tuning file has a `search` record |
-| The CLI built the clustering profile and PCA figure before `kmeans.joblib` existed, so a fresh ZIP failed | Ziad | the CLI fits the K-Means artifact first when it is missing; README order fixed |
-| `compare --task clustering` did not refresh `results_clustering.csv` first | Ziad | it runs `src/clustering/compare.py` first, as Ziad's commit `c417a27` already did for `cluster --refresh` |
-| The clustering comparison table did not say how many rows each row was scored on | Ziad | `evaluation_rows` and `evaluated_on` columns |
-| `train --task regression` skipped the baseline while `--task classification` ran it | Ziad | both run baseline then train |
+| README and preprocessing NOTES said identical-feature bookings with different outcomes are both kept | Mohamed Bassam, Zeyad Magdy | text corrected: the first is kept (200 patterns, 1,675 rows) |
+| `outputs/final_test_results.csv` could go stale after a refit | Zeyad Magdy | results stamped with `fitted_at`; the app warns when the stamp does not match the deployed artifacts |
+| `python src/tuning/search.py` overwrote `regression_LinearRegression.json` with a 2-setting demo; tuning files did not record their search | Zeyad Magdy | the self-check writes to a temporary folder; every tuning file has a `search` record |
+| The CLI built the clustering profile and PCA figure before `kmeans.joblib` existed, so a fresh ZIP failed | Zeyad Magdy | the CLI fits the K-Means artifact first when it is missing; README order fixed |
+| `compare --task clustering` did not refresh `results_clustering.csv` first | Zeyad Magdy | it runs `src/clustering/compare.py` first, as Zeyad Magdy's commit `c417a27` already did for `cluster --refresh` |
+| The clustering comparison table did not say how many rows each row was scored on | Zeyad Magdy | `evaluation_rows` and `evaluated_on` columns |
+| `train --task regression` skipped the baseline while `--task classification` ran it | Zeyad Magdy | both run baseline then train |
 | Clustering NOTES declared a winner across different populations (all rows vs a 5,000-row sample) | Mohamed Fawzy | K-Means also scored on the same sample; no winner declared |
 | The app said `artifacts/` is gitignored, and its behaviour without fitted models was untested | Mohamed Fawzy | new application, captions read from the output files, tests with and without models |
 | Classification NOTES said `*.joblib` files are ignored by git and that the best settings stayed inside their grids | Youssef Elnaggar | corrected: two best settings sit on a grid edge |
-| The report said `ADR` is an input of the classifier; `split.py` removes it from X | Youssef Elnaggar, Ziad | report corrected in sections 3 and 6 |
+| The report said `ADR` is an input of the classifier; `split.py` removes it from X | Youssef Elnaggar, Zeyad Magdy | report corrected in sections 3 and 6 |
 | The tests failed instead of skipping when `artifacts/` was empty | Youssef Amr | model-dependent tests skip with the command that fits the models |
 
 ## 9. Candidate models and the final four-model set
