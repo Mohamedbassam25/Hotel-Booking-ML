@@ -148,7 +148,7 @@ The selected model is scored on the locked test split (10,214 rows) by the team'
 
 Both figures use the selected model's chronological validation predictions, training set only.
 
-- `outputs/figures/regression_predicted_vs_actual.png`: points follow the diagonal, so the model has learned the main price pattern; the spread around the line is the MAE of 17.91. The 327 bookings above an ADR of 254 are outside the view and the figure says so.
+- `outputs/figures/regression_predicted_vs_actual.png`: points follow the diagonal, so the model has learned the main price pattern; the spread around the line is the MAE of 17.91. 327 points whose actual or predicted ADR is above 254 are outside the view, and the figure says so.
 - `outputs/figures/regression_residuals.png`: the median residual (actual minus predicted) is +5.85, so the ensemble still leans low, and 63% of the bookings are under-predicted. Its largest prediction is 892.55, because boosting sums many small steps rather than reading one leaf. The tuned random forest had a median residual of +8.72; the boosted model is less biased but its R2 (0.365) still trails the forest's (0.390), because the very expensive bookings are where it misses most.
 
 ## 12. Milestone 2 leakage update
