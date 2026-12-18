@@ -51,17 +51,7 @@ The 4 untuned models, each inside a Pipeline with `build_preprocessor`:
 | LogisticRegression | `LogisticRegression(max_iter=1000)` |
 | DecisionTreeClassifier | `DecisionTreeClassifier(random_state=42)` |
 | RandomForestClassifier | `RandomForestClassifier(n_jobs=-1, random_state=42)` |
-| XGBClassifier | `XGBClassifier(base_score=None, booster=None, callbacks=None,
-              colsample_bylevel=None, colsample_bynode=None,
-              colsample_bytree=None, device=None, early_stopping_rounds=None,
-              enable_categorical=False, eval_metric=None, feature_types=None,
-              feature_weights=None, gamma=None, grow_policy=None,
-              importance_type=None, interaction_constraints=None,
-              learning_rate=None, max_bin=None, max_cat_threshold=None,
-              max_cat_to_onehot=None, max_delta_step=None, max_depth=None,
-              max_leaves=None, min_child_weight=None, missing=nan,
-              monotone_constraints=None, multi_strategy=None, n_estimators=None,
-              n_jobs=-1, num_parallel_tree=None, ...)` |
+| XGBClassifier | `XGBClassifier(n_jobs=-1, random_state=42, verbosity=0)` |
 
 Every other setting is the scikit-learn default; `max_iter` is raised only so the solver converges on the one-hot columns and `n_jobs=-1` only uses the machine's cores. None of this is tuning.
 
