@@ -143,7 +143,7 @@ python src/evaluation/final_test.py
 python src/evaluation/split_gap.py
 ```
 
-`final_test.py` scores the saved artifacts once on the locked test split and writes `outputs/final_test_results.csv`. It refuses to score again unless you pass `--new-artifacts`, which is only for a deliberate refit. `split_gap.py` explains the gap between cross-validation and test scores using the training split only, and writes `outputs/split_gap.csv`.
+`final_test.py` scores the saved artifacts on the locked test split and writes `outputs/final_test_results.csv`. It refuses to score again unless you pass `--new-artifacts`, which is only for a deliberate refit. `split_gap.py` explains the gap between cross-validation and test scores using the training split only, and writes `outputs/split_gap.csv`.
 
 ### 9. Tests
 
@@ -225,7 +225,7 @@ Listed in the order the pipeline runs.
 | Member | Part | Git |
 | --- | --- | --- |
 | Mohamed Bassam | preprocessing, PCA/LDA, leakage audit, inference | `Mohamedbassam25` |
-| Youssef Amr | regression | `Eng-Youssef-Amr-Abdelrahman` |
+| Youssef Amr | regression, results recorder (record.py), smoke tests | `Eng-Youssef-Amr-Abdelrahman` |
 | Youssef Elnaggar | classification | `Yousef-Elnaggar` |
 | Mohamed Fawzy | clustering, application | `hsjsbsbsbbsgg` <sub>Mohamed Fawzy user</sub> |
 | Zeyad Magdy | evaluation, tuning, CLI, final test | `Zeyad-Ibrahem` |
