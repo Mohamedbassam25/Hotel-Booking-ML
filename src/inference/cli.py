@@ -9,6 +9,8 @@ Run from the repository root:
     python main.py train --task regression
     python main.py tune --task clustering
     python main.py evaluate --task all
+    python main.py audit
+    python main.py final-test
     python main.py cluster
     python main.py predict --task segment --template
     python main.py app
@@ -37,6 +39,7 @@ CLUSTERING_SEARCH_SCRIPTS = [
     "src/clustering/baseline.py",
     "src/clustering/hierarchical.py",
     "src/clustering/gmm.py",
+    "src/clustering/kmeans_sample_check.py",
 ]
 CLUSTERING_SUMMARY_SCRIPTS = [
     "src/clustering/compare.py",
@@ -44,13 +47,17 @@ CLUSTERING_SUMMARY_SCRIPTS = [
     "src/clustering/clusters_profile.py",
     "src/clustering/pca_clusters.py",
 ]
+CLUSTERING_RESULTS_SCRIPT = "src/clustering/compare.py"
+SEGMENTER_SCRIPT = "src/clustering/artifacts.py"
+SEGMENTER_ARTIFACT = REPO_ROOT / "artifacts" / "kmeans.joblib"
+NEEDS_SEGMENTER = {"src/clustering/clusters_profile.py", "src/clustering/pca_clusters.py"}
 CLASSIFICATION_BASELINE_SCRIPT = "src/classification/baseline.py"
 FIT_ARTIFACTS_SCRIPT = "src/inference/fit_artifacts.py"
 SCRIPTS = {
     "data": ["src/data/load_data.py", "src/data/inspect_data.py", "src/data/clean_data.py",
              "src/data/features.py", "src/preprocessing/split.py", "src/preprocessing/outliers.py",
              "src/data/eda.py"],
-    "regression": ["src/regression/train.py"],
+    "regression": ["src/regression/baseline.py", "src/regression/train.py"],
     "classification": [CLASSIFICATION_BASELINE_SCRIPT, "src/classification/train.py"],
     "clustering": CLUSTERING_SEARCH_SCRIPTS + CLUSTERING_SUMMARY_SCRIPTS,
 }
@@ -65,7 +72,12 @@ COMPARISON_TABLES = {
                    "comparison_clustering.csv", "clusters_profile.csv"],
     "regression": ["results_regression.csv", "comparison_regression.csv"],
     "classification": ["results_classification.csv", "comparison_classification.csv"],
+    "final": ["comparison_dimred.csv", "final_test_results.csv", "split_gap.csv"],
 }
+AUDIT_SCRIPT = "src/preprocessing/audit.py"
+FINAL_TEST_SCRIPT = "src/evaluation/final_test.py"
+STALE_TEST_NOTE = ("\nThe artifacts were refitted, so outputs/final_test_results.csv now belongs to the previous build.\n"
+                   "If these artifacts are the ones to keep, run once: python src/evaluation/final_test.py --new-artifacts")
 
 
 def run_scripts(paths: list) -> int:
@@ -73,6 +85,11 @@ def run_scripts(paths: list) -> int:
         if not (REPO_ROOT / relative).exists():
             print(f"\n=== {relative} is not in this checkout yet ===")
             continue
+        if relative in NEEDS_SEGMENTER and not SEGMENTER_ARTIFACT.exists():
+            print("\nartifacts/kmeans.joblib is missing (a fresh ZIP has no fitted models), so it is fitted first.")
+            code = run_scripts([SEGMENTER_SCRIPT])
+            if code:
+                return code
         print(f"\n=== python {relative} ===", flush=True)
         completed = subprocess.run([sys.executable, str(REPO_ROOT / relative)], cwd=REPO_ROOT)
         if completed.returncode != 0:
@@ -101,12 +118,16 @@ def command_analyze(args) -> int:
 
 def command_train(args) -> int:
     if args.task == "all":
-        return run_scripts([
+        code = run_scripts([
             *SCRIPTS["data"],
+            "src/regression/baseline.py",
             CLASSIFICATION_BASELINE_SCRIPT,
             *SCRIPTS["clustering"],
             FIT_ARTIFACTS_SCRIPT,
         ])
+        if code == 0:
+            print(STALE_TEST_NOTE)
+        return code
 
     code = run_scripts(SCRIPTS[args.task])
     if code == 0 and args.task != "data":
@@ -144,7 +165,7 @@ def command_evaluate(args) -> int:
 def command_compare(args) -> int:
     tasks = ["regression", "classification", "clustering"] if args.task == "all" else [args.task]
     if "clustering" in tasks:
-        code = run_scripts([CLUSTERING_REPORT_SCRIPT])
+        code = run_scripts([CLUSTERING_RESULTS_SCRIPT, CLUSTERING_REPORT_SCRIPT])
         if code:
             return code
     if any(task in ("regression", "classification") for task in tasks):
@@ -215,6 +236,8 @@ def _predict(task: str, args) -> int:
         if task == "regression":
             result = scoring.predict_adr(booking)
             print(f"predicted ADR: {result['adr']:.2f} per night")
+            if result.get("clipped_inputs"):
+                print(f"  clipped at the training caps: {', '.join(result['clipped_inputs'])}")
             if result["mae"] is not None:
                 print(f"  model: {result['model']}, cross-validated MAE {result['mae']:.2f},"
                       f" RMSE {result['rmse']:.2f}, R2 {result['r2']:.3f}")
@@ -253,7 +276,22 @@ def command_predict(args) -> int:
 
 
 def command_fit_artifacts(args) -> int:
-    return run_scripts([FIT_ARTIFACTS_SCRIPT])
+    code = run_scripts([FIT_ARTIFACTS_SCRIPT])
+    if code == 0:
+        print(STALE_TEST_NOTE)
+    return code
+
+
+def command_audit(args) -> int:
+    return run_scripts([AUDIT_SCRIPT])
+
+
+def command_final_test(args) -> int:
+    command = [sys.executable, str(REPO_ROOT / FINAL_TEST_SCRIPT)]
+    if args.new_artifacts:
+        command.append("--new-artifacts")
+    print(f"\n=== python {FINAL_TEST_SCRIPT}{' --new-artifacts' if args.new_artifacts else ''} ===", flush=True)
+    return subprocess.run(command, cwd=REPO_ROOT).returncode
 
 
 def command_app(args) -> int:
@@ -285,7 +323,7 @@ def build_parser() -> argparse.ArgumentParser:
     tune.set_defaults(func=command_tune)
 
     evaluate = subparsers.add_parser("evaluate", help="print the comparison tables")
-    evaluate.add_argument("--task", default="all", choices=["all", "regression", "classification", "clustering"])
+    evaluate.add_argument("--task", default="all", choices=["all", "regression", "classification", "clustering", "final"])
     evaluate.set_defaults(func=command_evaluate)
     compare = subparsers.add_parser("compare", help="rebuild and print the baseline versus tuned tables")
     compare.add_argument("--task", default="all", choices=["all", "regression", "classification", "clustering"])
@@ -305,6 +343,14 @@ def build_parser() -> argparse.ArgumentParser:
     fit = subparsers.add_parser("fit-artifacts", help="fit and save the inference artifacts")
     fit.set_defaults(func=command_fit_artifacts)
 
+    audit = subparsers.add_parser("audit", help="run the leakage audit and its hard checks")
+    audit.set_defaults(func=command_audit)
+
+    final = subparsers.add_parser("final-test", help="show the one-time test result of the deployed artifacts")
+    final.add_argument("--new-artifacts", action="store_true",
+                       help="score again only because the artifacts were refitted on purpose")
+    final.set_defaults(func=command_final_test)
+
     app = subparsers.add_parser("app", help="start the web interface")
     app.set_defaults(func=command_app)
 
@@ -321,11 +367,11 @@ def _add_booking_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--adults", type=int)
     parser.add_argument("--children", type=int)
     parser.add_argument("--babies", type=int)
-    parser.add_argument("--meal", help="BB, SC, HB or FB")
-    parser.add_argument("--market-segment", help="Online TA, Offline TA/TO, Direct, Groups, Corporate, Aviation, Complementary, Undefined")
-    parser.add_argument("--channel", help="TA/TO, Direct, Corporate, GDS or Undefined")
-    parser.add_argument("--customer-type", help="Transient, Transient-Party, Contract or Group")
-    parser.add_argument("--country-group", help="PRT, GBR, FRA, ESP, DEU, ITA, IRL, BEL, BRA, NLD or Other")
+    parser.add_argument("--meal", help=", ".join(scoring.MEALS))
+    parser.add_argument("--market-segment", help=", ".join(scoring.MARKET_SEGMENTS))
+    parser.add_argument("--channel", help=", ".join(scoring.DISTRIBUTION_CHANNELS))
+    parser.add_argument("--customer-type", help=", ".join(scoring.CUSTOMER_TYPES))
+    parser.add_argument("--country-group", help=", ".join(scoring.COUNTRY_GROUPS))
     parser.add_argument("--repeated-guest", type=int, choices=[0, 1])
 
 
