@@ -153,16 +153,16 @@ without evaluating the test split again.
 | Fitted PCA and LDA were not saved as artifacts | Mohamed Bassam | `src/features/dimred_artifacts.py` writes `pca.joblib`, `lda.joblib`, `dimred_metadata.json` |
 | The PCA variance figure was fitted with `DaysInWaitingList` included (22 components for 95%) | Mohamed Bassam | fitted on the 25 model columns, 21 components keep 95.3% |
 | README and preprocessing NOTES said identical-feature bookings with different outcomes are both kept | Mohamed Bassam, Zeyad Magdy | text corrected: the first is kept (200 patterns, 1,675 rows) |
-| `outputs/final_test_results.csv` could go stale after a refit | Ziad | results stamped with `fitted_at`; the app warns when the stamp does not match the deployed artifacts |
-| `python src/tuning/search.py` overwrote `regression_LinearRegression.json` with a 2-setting demo; tuning files did not record their search | Ziad | the self-check writes to a temporary folder; every tuning file has a `search` record |
-| The CLI built the clustering profile and PCA figure before `kmeans.joblib` existed, so a fresh ZIP failed | Ziad | the CLI fits the K-Means artifact first when it is missing; README order fixed |
-| `compare --task clustering` did not refresh `results_clustering.csv` first | Ziad | it runs `src/clustering/compare.py` first, as Ziad's commit `c417a27` already did for `cluster --refresh` |
-| The clustering comparison table did not say how many rows each row was scored on | Ziad | `evaluation_rows` and `evaluated_on` columns |
-| `train --task regression` skipped the baseline while `--task classification` ran it | Ziad | both run baseline then train |
+| `outputs/final_test_results.csv` could go stale after a refit | Zeyad Magdy | results stamped with `fitted_at`; the app warns when the stamp does not match the deployed artifacts |
+| `python src/tuning/search.py` overwrote `regression_LinearRegression.json` with a 2-setting demo; tuning files did not record their search | Zeyad Magdy | the self-check writes to a temporary folder; every tuning file has a `search` record |
+| The CLI built the clustering profile and PCA figure before `kmeans.joblib` existed, so a fresh ZIP failed | Zeyad Magdy | the CLI fits the K-Means artifact first when it is missing; README order fixed |
+| `compare --task clustering` did not refresh `results_clustering.csv` first | Zeyad Magdy | it runs `src/clustering/compare.py` first, as Zeyad Magdy's commit `c417a27` already did for `cluster --refresh` |
+| The clustering comparison table did not say how many rows each row was scored on | Zeyad Magdy | `evaluation_rows` and `evaluated_on` columns |
+| `train --task regression` skipped the baseline while `--task classification` ran it | Zeyad Magdy | both run baseline then train |
 | Clustering NOTES declared a winner across different populations (all rows vs a 5,000-row sample) | Mohamed Fawzy | K-Means also scored on the same sample; no winner declared |
 | The app said `artifacts/` is gitignored, and its behaviour without fitted models was untested | Mohamed Fawzy | new application, captions read from the output files, tests with and without models |
 | Classification NOTES said `*.joblib` files are ignored by git and that the best settings stayed inside their grids | Youssef Elnaggar | corrected: two best settings sit on a grid edge |
-| The report said `ADR` is an input of the classifier; `split.py` removes it from X | Youssef Elnaggar, Ziad | report corrected in sections 3 and 6 |
+| The report said `ADR` is an input of the classifier; `split.py` removes it from X | Youssef Elnaggar, Zeyad Magdy | report corrected in sections 3 and 6 |
 | The tests failed instead of skipping when `artifacts/` was empty | Youssef Amr | model-dependent tests skip with the command that fits the models |
 
 ## 9. Candidate models and the final four-model set
