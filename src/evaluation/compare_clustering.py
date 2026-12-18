@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +21,14 @@ REPORT_MODELS = {
 }
 
 
+def evaluation_rows(description):
+    """The number of rows a clustering row was scored on, read from its cv description."""
+    match = re.search(r"(\d[\d,]*)", str(description))
+    if match is None:
+        raise ValueError(f"no row count in the cv description {description!r}")
+    return int(match.group(1).replace(",", ""))
+
+
 def compare():
     results = pd.read_csv(OUTPUTS / "results_clustering.csv")
     models = results["model"].map(REPORT_MODELS)
@@ -27,7 +36,9 @@ def compare():
         algorithm=models.str[0],
         configuration=results["params"].map(lambda params: json.loads(params)["configuration"]),
         source=models.str[1],
-    )[["algorithm", "version", "configuration", "k", *METRICS, "eligible", "source"]]
+        evaluation_rows=results["cv"].map(evaluation_rows),
+        evaluated_on=results["cv"],
+    )[["algorithm", "version", "configuration", "k", "evaluation_rows", "evaluated_on", *METRICS, "eligible", "source"]]
 
     baselines = results.loc[results["stage"].eq("baseline")].set_index("model")
     is_tuned = results["stage"].eq("tuned")
