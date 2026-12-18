@@ -1,0 +1,4 @@
+task,model,test_rows,outlier_policy,mae,mse,rmse,r2,accuracy,precision,recall,f1,roc_auc,average_precision,threshold,confusion_matrix_tn,confusion_matrix_fp,confusion_matrix_fn,confusion_matrix_tp,k,adr_source,adr_clip,silhouette,davies_bouldin,cluster_sizes,min_share_pct
+regression,RandomForestRegressor,10214,uncapped,10.6207468434,489.50899501,22.1248501692,0.689876647695,,,,,,,,,,,,,,,,,,
+classification,RandomForestClassifier,10214,uncapped,,,,,0.782455453299,0.620734908136,0.752705283259,0.680379746835,0.864445088402,0.742685679422,0.5,5627,1445,777,2365,,,,,,,
+clustering,KMeans,10214,capped,,,,,,,,,,,,,,,,5,observed,238.07,0.230437910581,1.3754206214,"[1822, 1524, 4525, 741, 1602]",7.25474838457
