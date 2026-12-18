@@ -1,3 +1,4 @@
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ from src.inference.predict import load_artifacts, load_config
 from src.preprocessing.outliers import COLS as OUTLIER_COLUMNS
 
 RESULTS = REPO_ROOT / "outputs" / "final_test_results.csv"
+# outputs/final_test_results_previous_build.csv keeps, unchanged, the first test run, which scored an
+# earlier build of the artifacts fitted before the outlier caps. It is kept for the record and is never
+# used to choose a model, a setting or a threshold.
 
 
 def training_policy(pipeline, train, capped_train):
@@ -110,6 +114,7 @@ def evaluate(artifacts, inputs, adr, canceled, policies):
         rows.append({
             "task": task,
             "model": type(artifacts[key]["model"]).__name__,
+            "artifacts_fitted_at": metadata.get("fitted_at"),
             "test_rows": len(inputs[key]),
             "outlier_policy": policies[key],
             **scores,
@@ -122,19 +127,42 @@ def print_results(results):
         print("  ".join(f"{key}={value}" for key, value in row.dropna().items()))
 
 
-def main():
-    if RESULTS.exists():
-        print("Final results already exist. Skipping test evaluation.")
-        print_results(pd.read_csv(RESULTS))
-        return
+def saved_for(results, metadata):
+    """True when the saved test results were computed on the artifacts that are deployed now."""
+    if "artifacts_fitted_at" not in results.columns:
+        return False
+    return set(results["artifacts_fitted_at"].astype(str)) == {str(metadata.get("fitted_at"))}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Score the deployed artifacts once on the locked test split.")
+    parser.add_argument(
+        "--new-artifacts",
+        action="store_true",
+        help="score again only because the artifacts were refitted; never use it to compare settings",
+    )
+    args = parser.parse_args(argv)
     artifacts = load_artifacts()
+    if RESULTS.exists():
+        saved = pd.read_csv(RESULTS)
+        if saved_for(saved, artifacts["metadata"]):
+            print("Final results for the deployed artifacts already exist. The test split is not scored again.")
+            print_results(saved)
+            return 0
+        if not args.new_artifacts:
+            print("outputs/final_test_results.csv was computed on a different build of the artifacts.")
+            print("If the artifacts were refitted on purpose, run once more with --new-artifacts.")
+            print("Settings and models must never be chosen from these numbers.")
+            return 1
+        RESULTS.unlink()
     inputs, adr, canceled, policies = load_holdout(artifacts)
     results = evaluate(artifacts, inputs, adr, canceled, policies)
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(RESULTS, index=False, mode="x", float_format="%.12g")
     print_results(results)
     print("saved:", RESULTS.relative_to(REPO_ROOT).as_posix())
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
