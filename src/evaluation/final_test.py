@@ -18,9 +18,6 @@ from src.inference.predict import load_artifacts, load_config
 from src.preprocessing.outliers import COLS as OUTLIER_COLUMNS
 
 RESULTS = REPO_ROOT / "outputs" / "final_test_results.csv"
-# outputs/final_test_results_previous_build.csv keeps, unchanged, the first test run, which scored an
-# earlier build of the artifacts fitted before the outlier caps. It is kept for the record and is never
-# used to choose a model, a setting or a threshold.
 
 
 def training_policy(pipeline, train, capped_train):
