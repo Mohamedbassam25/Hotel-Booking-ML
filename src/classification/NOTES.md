@@ -12,7 +12,8 @@ We predict cancellation at the moment the booking is confirmed.
 | ReservationStatus | removed | it is the outcome (Canceled / Check-Out / No-Show), removed in `features.py`, must never come back |
 | ReservationStatusDate | removed | date the final status was set, happens after the booking and reveals the outcome |
 | AssignedRoomType | removed | room is assigned at check-in, not at booking; removed in `features.py` |
-| BookingChanges | out | amendments happen after the booking and correlate strongly with the outcome |
+| BookingChanges | removed | amendments happen after the booking and correlate strongly with the outcome; removed in `features.py` |
+| DepositType | removed | behaves like a record of the outcome rather than a booking term: in the raw H2 file 99.8% of the 12,868 Non Refund bookings are cancelled, the opposite of what a non-refundable deposit should mean; removed in `features.py` |
 | DaysInWaitingList | out | waiting time accrues after the booking is made; dropped in `baseline.py` |
 | ADR | not in X | `split.py` moves it to `y_adr_train.csv` as the regression target, so it is not an input of this baseline (price is known at booking, so adding it back is a Milestone 2 option) |
 | LeadTime | in | days between booking and arrival, known at booking |
